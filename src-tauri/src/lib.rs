@@ -373,9 +373,10 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
         let label = format!("interactive-object-{variant}-{index}");
         if app.get_webview_window(&label).is_some() { continue; }
         let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+        let vertical_offset = match variant.as_str() { "firefly" => 230.0, "lantern" => 350.0, "snowglobe" => 470.0, _ => 590.0 };
         WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?object=1&type={variant}").into()))
             .title(format!("Winterfall {variant}"))
-            .position(position.x as f64 / scale + size.width as f64 / scale - 180.0, position.y as f64 / scale + 230.0)
+            .position(position.x as f64 / scale + size.width as f64 / scale - 180.0, position.y as f64 / scale + vertical_offset)
             .inner_size(112.0, 112.0).transparent(true).decorations(false).shadow(false)
             .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false)
             .build().map_err(|e| e.to_string())?;
