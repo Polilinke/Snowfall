@@ -89,7 +89,7 @@ The development branch now includes a dedicated native Customisation window with
 
 ### Wallpaper and animation note
 
-The built-in wallpaper gallery creates static Windows wallpaper images locally. Standard Windows wallpaper setting does not provide native animated-wallpaper playback; Winterfall's animated weather and seasonal particle layer remains a separate transparent desktop overlay. The soundscape is generated locally in the Customisation window and plays while that window remains open.
+The built-in wallpaper gallery creates static Windows wallpaper images locally. Standard Windows wallpaper setting does not provide native animated-wallpaper playback; Winterfall's animated weather and seasonal particle layer remains a separate transparent desktop overlay. The soundscape is generated locally in the Customisation window and continues playing while that window is hidden; playback ends when Winterfall exits.
 
 The expanded feature branch is under active development. Native behaviour and installer integration still need validation on Windows hardware.
 
