@@ -4,6 +4,7 @@ import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
 import Customization from "./Customization";
+import Wallpaper from "./Wallpaper";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
@@ -142,4 +143,4 @@ function Dashboard(){
   </div>:null}
  </section></main></div>;
 }
-export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:<Dashboard/>;}
+export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:<Dashboard/>;}
