@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 
-type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;animatedAtmosphere:boolean;weatherTransitions:boolean};
-const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},animatedAtmosphere:true,weatherTransitions:true};
+type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;monitorSettings:Record<number,{scene:string;intensity:number;particleColor:string;offsetX:number;offsetY:number}>;animatedAtmosphere:boolean;weatherTransitions:boolean};
+const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},monitorSettings:{},animatedAtmosphere:true,weatherTransitions:true};
 function readSettings():Settings{
   try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")};}
   catch{return defaults;}
@@ -41,8 +41,12 @@ export default function Overlay(){
     if(settings.weatherTransitions){canvas.style.transition="opacity 650ms ease";canvas.style.opacity="0";requestAnimationFrame(()=>{canvas.style.opacity="1"});}else{canvas.style.transition="none";canvas.style.opacity="1";}
     let particles:Particle[]=[];
     const quality=settings.performance==="Battery saver"?0.42:settings.performance==="High quality"?1.25:0.78;
-    const count=Math.max(0,Math.round(settings.intensity*quality*(settings.particleDensity/100)));
-    const scene=settings.scene;
+    const monitorConfig=settings.monitorSettings?.[monitorIndex];
+    const intensity=monitorConfig?.intensity??settings.intensity;
+    const count=Math.max(0,Math.round(intensity*quality*(settings.particleDensity/100)));
+    const scene=monitorConfig?.scene||settings.scene;
+    const particleColor=monitorConfig?.particleColor||settings.particleColor;
+    const offsetX=monitorConfig?.offsetX||0,offsetY=monitorConfig?.offsetY||0;
     const random=(min:number,max:number)=>min+Math.random()*(max-min);
     const makeParticle=(scatter:boolean):Particle=>({
       x:random(0,width),y:scatter?random(0,height):random(-50,-8),
@@ -67,6 +71,7 @@ export default function Overlay(){
       const screenOffsetX=(window.screenX||0)*dpr;
       const screenOffsetY=(window.screenY||0)*dpr;
       if(settings.monitorEnabled?.[monitorIndex]===false){raf=requestAnimationFrame(draw);return;}
+      ctx.save();ctx.translate(offsetX,offsetY);
       if(scene==="snow"){
         const dpr=Math.max(1,window.devicePixelRatio||1);
         const visible=windowsRef.current;
@@ -91,7 +96,7 @@ export default function Overlay(){
           }
           let pile=snowDepthRef.current.get(win.id)||{depth:0,seen:time};
           pile.seen=time;
-          if(settings.active&&settings.intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(settings.intensity/58));
+          if(settings.active&&intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(intensity/58));
           else if(settings.melting&&pile.depth>0)pile.depth=Math.max(0,pile.depth-dt*.22);
           snowDepthRef.current.set(win.id,pile);
           if(pile.depth>0.15){
@@ -132,14 +137,14 @@ export default function Overlay(){
           ctx.restore();
         }
       }
-      if(settings.active&&settings.animatedAtmosphere!==false&&settings.intensity>0){
+      if(settings.active&&settings.animatedAtmosphere!==false&&intensity>0){
         if(scene==="snow"){
           for(const p of particles){
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
             if(p.y>height+12)reset(p);
             if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
             ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-            ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));ctx.fillStyle=settings.particleColor;ctx.fill();ctx.globalAlpha=1;
+            ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));ctx.fillStyle=particleColor;ctx.fill();ctx.globalAlpha=1;
           }
         }
         if(scene==="rain"||scene==="storm"){
@@ -147,7 +152,7 @@ export default function Overlay(){
             p.y+=p.speed*dt;p.x+=(p.drift-45)*dt;
             if(p.y>height+30)reset(p);
             ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-5,p.y+p.length);
-            ctx.globalAlpha=p.alpha*(settings.opacity/100);ctx.strokeStyle=settings.particleColor;ctx.lineWidth=p.size*.75;ctx.stroke();ctx.globalAlpha=1;
+            ctx.globalAlpha=p.alpha*(settings.opacity/100);ctx.strokeStyle=particleColor;ctx.lineWidth=p.size*.75;ctx.stroke();ctx.globalAlpha=1;
           }
         }
         if(scene==="autumn"||scene==="cherry"){
@@ -188,6 +193,7 @@ export default function Overlay(){
           if(lightning>0){ctx.fillStyle="rgba(210,226,255,"+lightning+")";ctx.fillRect(0,0,width,height);lightning*=.84;if(lightning<.015)lightning=0;}
         }
       }
+      ctx.restore();
       raf=requestAnimationFrame(draw);
     };
     resize();
