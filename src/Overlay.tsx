@@ -62,6 +62,7 @@ export default function Overlay(){
     const draw=(time:number)=>{
       const dt=Math.min((time-last)/1000||0,.035);last=time;
       ctx.clearRect(0,0,width,height);
+      if(settings.monitorEnabled?.[monitorIndex]===false){raf=requestAnimationFrame(draw);return;}
       if(scene==="snow"){
         const dpr=Math.max(1,window.devicePixelRatio||1);
         const visible=windowsRef.current;
