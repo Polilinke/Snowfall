@@ -2,9 +2,14 @@
 
 A Windows desktop ambience application built with Tauri 2, Rust, React and TypeScript.
 
-## Phase 1 source
+## Phase 1
 
-The complete Phase 1 source package is included as `Winterfall-Phase1-Source.zip`. Extract it to work with the application source.
+The repository contains the Phase 1 application source:
+- Dark desktop dashboard with Overview, Environments, Effects, Soundscape and Settings sections
+- Six selectable environment presets
+- Persistent local preferences and intensity/performance controls
+- Tauri 2 native shell with a Windows system-tray menu and close-to-tray behavior
+- Windows MSI and NSIS bundle configuration
 
 ## Requirements
 
@@ -14,13 +19,16 @@ The complete Phase 1 source package is included as `Winterfall-Phase1-Source.zip
 - Microsoft C++ Build Tools (Desktop development with C++)
 - WebView2 Runtime
 
-## Run
+## Run in development
 
-1. Extract `Winterfall-Phase1-Source.zip`.
-2. Open PowerShell in the extracted project folder.
-3. Run `npm install`.
-4. Run `npm run tauri dev`.
+1. Open PowerShell in the repository folder.
+2. Run `npm install`.
+3. Run `npm run tauri dev`.
 
-## Status
+## Build installers
 
-Phase 1 source is prepared. Native Windows compilation, tray behavior, and installer generation still require verification on a Windows development machine. Phase 2 will add the transparent desktop overlay and particle renderer.
+Run `npm run tauri build`. Installer artifacts should be generated under `src-tauri/target/release/bundle/`.
+
+## Current verification status
+
+Source files have been committed. Native Windows compilation, tray behavior, and installer generation have **not yet been tested** on the target laptop. Phase 2 will introduce the transparent desktop overlay and particle renderer.
