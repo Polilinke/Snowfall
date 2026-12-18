@@ -26,6 +26,7 @@ function weatherScene(code:number):string{
  if(code===45||code===48||code===1||code===2||code===3)return "mist";
  return "rain";
 }
+function weatherCategory(code:number):string{if((code>=71&&code<=77)||(code>=85&&code<=86))return "snow";if(code>=95&&code<=99)return "storm";if((code>=51&&code<=67)||(code>=80&&code<=82))return "rain";if(code===0)return "clear";return "cloudy";}
 function weatherDescription(code:number):string{
  if(code===0)return "Clear sky";if(code===1)return "Mainly clear";if(code===2)return "Partly cloudy";if(code===3)return "Overcast";
  if(code===45||code===48)return "Fog";if(code>=51&&code<=57)return "Drizzle";if(code>=61&&code<=67)return "Rain";
@@ -58,8 +59,10 @@ function Dashboard(){
     if(!stored.wallpaperRotation)return;
     const interval=(Number(stored.wallpaperRotationHours)||24)*60*60*1000;
     if(Date.now()-Number(stored.lastWallpaperRotation||0)<interval)return;
+    const imported:string[]=JSON.parse(localStorage.getItem("winterfall-wallpapers")||"[]");
     const palettes=[["#10263d","#b8d0dc"],["#4b2530","#e0a56c"],["#43334e","#e6a9b8"],["#244b48","#e6c77e"],["#080d25","#435b86"],["#092d3a","#6c6ba6"]];
-    const index=((Number(stored.wallpaperIndex)||0)+1)%palettes.length;
+    const index=((Number(stored.wallpaperIndex)||0)+1)%(imported.length||palettes.length);
+    if(imported.length){invoke("set_wallpaper_from_path",{path:imported[index]}).then(()=>{stored.wallpaperIndex=index;stored.lastWallpaperRotation=Date.now();localStorage.setItem("winterfall-settings",JSON.stringify(stored));}).catch(()=>{});return;}
     const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;
     const ctx=canvas.getContext("2d");if(!ctx)return;
     const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palettes[index][0]);gradient.addColorStop(1,palettes[index][1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);
@@ -82,6 +85,9 @@ function Dashboard(){
    setWeather(result);setWeatherStatus("Updated just now");if(s.autoWeather)update({scene:weatherScene(result.code)});
    const preferences=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");
    if(preferences.weatherMatchedWallpaper){
+    const category=weatherCategory(result.code),tags:Record<string,string>=JSON.parse(localStorage.getItem("winterfall-wallpaper-tags")||"{}"),collection:string[]=JSON.parse(localStorage.getItem("winterfall-wallpapers")||"[]");
+    const matched=collection.find(path=>(tags[path]||"any")===category);
+    if(matched){invoke("set_wallpaper_from_path",{path:matched}).catch(()=>{});return;}
     const palette=result.code>=71&&result.code<=86?["#10263d","#b8d0dc"]:result.code>=95?["#171d32","#68768d"]:(result.code>=51&&result.code<=82)?["#183446","#779aa8"]:(result.code===0?["#244b48","#e6c77e"]:["#293b50","#b7c6ce"]);
     const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;const ctx=canvas.getContext("2d");
     if(ctx){const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palette[0]);gradient.addColorStop(1,palette[1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);ctx.fillStyle="rgba(5,15,25,.38)";ctx.beginPath();ctx.moveTo(0,820);ctx.quadraticCurveTo(450,490,900,800);ctx.quadraticCurveTo(1400,470,1920,790);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();invoke("set_desktop_wallpaper",{dataUrl:canvas.toDataURL("image/png")}).catch(()=>{});}
