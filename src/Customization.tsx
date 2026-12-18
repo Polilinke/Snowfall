@@ -23,7 +23,7 @@ const galleries=[
 ];
 export default function Customization(){
  const [s,setS]=useState(read),[presetName,setPresetName]=useState(""),[notice,setNotice]=useState("Changes apply to the desktop atmosphere automatically."),[monitors,setMonitors]=useState<MonitorInfo[]>([]),[audioOn,setAudioOn]=useState(false),[startupBusy,setStartupBusy]=useState(false);
- const audioRef=useRef<{ctx:AudioContext;nodes:AudioNode[]} | null>(null);
+ const audioRef=useRef<{ctx:AudioContext;nodes:AudioNode[];master:GainNode} | null>(null);
  useEffect(()=>{const sync=()=>setS(read());window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync)},[]);
  useEffect(()=>{document.documentElement.style.setProperty("--winterfall-accent",s.accentColor);},[s.accentColor]);
  useEffect(()=>{invoke<MonitorInfo[]>("get_monitors").then(setMonitors).catch(()=>setNotice("Monitor information is unavailable in preview mode."))},[]);
@@ -51,7 +51,7 @@ export default function Customization(){
    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.22;
    const noise=ctx.createBufferSource();noise.buffer=buffer;noise.loop=true;const noiseGain=ctx.createGain();noiseGain.gain.value=s.soundscape==="rain"?.16:.07;noise.connect(noiseGain);noiseGain.connect(filter);noise.start();
    const osc=ctx.createOscillator(),toneGain=ctx.createGain();osc.type="sine";osc.frequency.value=s.soundscape==="summer-night"?174:s.soundscape==="forest"?110:72;toneGain.gain.value=.035;osc.connect(toneGain);toneGain.connect(master);osc.start();
-   audioRef.current={ctx,nodes:[noise,osc]};setAudioOn(true);setNotice("Soundscape playing in this customisation window.");
+   audioRef.current={ctx,nodes:[noise,osc],master};setAudioOn(true);setNotice("Soundscape playing in this customisation window.");
   }catch(e){setNotice("Audio could not start: "+String(e));}
  };
  return <div className={"custom-window "+(s.compactMode?"compact":"")}><header className="custom-top"><div className="brand"><div className="brand-icon"><SlidersHorizontal/></div><div><b>WINTERFALL</b><small>DESKTOP CUSTOMISATION</small></div></div><button className="custom-back" onClick={()=>window.close()}><ArrowLeft size={15}/> Close window</button></header><main className="custom-content">
@@ -82,7 +82,7 @@ export default function Customization(){
  </section>
  <section className="custom-section"><div className="custom-section-title"><Music2/><div><h2>Soundscape studio</h2><p>Procedural ambient sound generated locally—no audio downloads.</p></div></div>
  <div className="custom-control"><div><b>Sound profile</b><small>Choose the character of the ambient sound.</small></div><select value={s.soundscape} onChange={e=>save({soundscape:e.target.value})}><option value="winter-wind">Winter wind</option><option value="rain">Rain on glass</option><option value="forest">Quiet forest</option><option value="summer-night">Summer night</option></select></div>
- <div className="custom-control"><div><b>Sound volume</b><small>Master soundscape level</small></div><input type="range" min="0" max="100" value={s.soundVolume} onChange={e=>save({soundVolume:+e.target.value})}/><strong>{s.soundVolume}%</strong></div>
+ <div className="custom-control"><div><b>Sound volume</b><small>Master soundscape level</small></div><input type="range" min="0" max="100" value={s.soundVolume} onChange={e=>{const value=+e.target.value;save({soundVolume:value});if(audioRef.current)audioRef.current.master.gain.setTargetAtTime(value/100,audioRef.current.ctx.currentTime,.08);}}/><strong>{s.soundVolume}%</strong></div>
  <div className="custom-control"><div><b>Ambient audio</b><small>{audioOn?"Currently playing":"Start or stop the generated soundscape"}</small></div><button className="primary" onClick={toggleAudio}>{audioOn?"Stop soundscape":"Play soundscape"}</button></div>
  </section>
  <section className="custom-section"><div className="custom-section-title"><Sun/><div><h2>Application appearance</h2><p>Adjust the Winterfall control centre.</p></div></div>
