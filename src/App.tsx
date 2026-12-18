@@ -3,7 +3,7 @@ import {Activity,AudioLines,Cloud,CloudRain,CloudSun,Flower2,Gauge,Leaf,Pause,Pl
 import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
-import Customization from "./Customization";import Customization from "./Customization";
+import Customization from "./Customization";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
