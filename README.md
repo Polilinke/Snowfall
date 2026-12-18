@@ -52,7 +52,7 @@ Run `npm run tauri build`. Installer artifacts should be generated under `src-ta
 
 ## Current verification status
 
-Source files have been committed. Native Windows compilation, tray behavior, and installer generation have **not yet been tested** on the target laptop. Phase 2 will introduce the transparent desktop overlay and particle renderer.
+Source files have been committed. Automated Windows CI is being used to check the frontend and native Tauri code. Runtime behaviour, tray interaction, and installer generation still need testing on the target laptop. Phase 2 introduced the transparent desktop overlay and particle renderer. Phase 4 adds the first window-aware accumulation pass.
 
 
 ## Phase 4 — window-aware snow accumulation (initial implementation)
