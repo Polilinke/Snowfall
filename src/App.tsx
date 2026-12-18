@@ -3,6 +3,8 @@ import {Activity,AudioLines,Cloud,CloudRain,CloudSun,Flower2,Gauge,Leaf,Pause,Pl
 import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
+import Customization from "./Customization";
+import Wallpaper from "./Wallpaper";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
@@ -25,6 +27,7 @@ function weatherScene(code:number):string{
  if(code===45||code===48||code===1||code===2||code===3)return "mist";
  return "rain";
 }
+function weatherCategory(code:number):string{if((code>=71&&code<=77)||(code>=85&&code<=86))return "snow";if(code>=95&&code<=99)return "storm";if((code>=51&&code<=67)||(code>=80&&code<=82))return "rain";if(code===0)return "clear";return "cloudy";}
 function weatherDescription(code:number):string{
  if(code===0)return "Clear sky";if(code===1)return "Mainly clear";if(code===2)return "Partly cloudy";if(code===3)return "Overcast";
  if(code===45||code===48)return "Fog";if(code>=51&&code<=57)return "Drizzle";if(code>=61&&code<=67)return "Rain";
@@ -36,9 +39,43 @@ function Dashboard(){
  const [cityDraft,setCityDraft]=useState(s.city),[weather,setWeather]=useState<WeatherNow|null>(null),[weatherStatus,setWeatherStatus]=useState("Add a city to connect local weather.");
  const [wallpaperStatus,setWallpaperStatus]=useState(""),fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
- useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);
+ useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
+ useEffect(()=>{
+  const applyAppearance=()=>{try{const prefs=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");document.documentElement.style.setProperty("--winterfall-accent",prefs.accentColor||"#9ac9e8");document.body.classList.toggle("winterfall-compact",!!prefs.compactMode);}catch{}};
+  applyAppearance();window.addEventListener("storage",applyAppearance);return()=>window.removeEventListener("storage",applyAppearance);
+ },[]);
+ useEffect(()=>{
+  invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
+  let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
+  listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
+  listen("winterfall://shortcut-toggle-overlay",()=>setOverlayVisible(v=>{const next=!v;invoke("set_overlay_enabled",{enabled:next}).catch(()=>{});return next;})).then(f=>offOverlay=f);
+  return()=>{offPause?.();offOverlay?.()};
+ },[]);
  const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
+ useEffect(()=>{
+  const rotate=()=>{
+   try{
+    const stored=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");
+    if(!stored.wallpaperRotation)return;
+    const interval=(Number(stored.wallpaperRotationHours)||24)*60*60*1000;
+    if(Date.now()-Number(stored.lastWallpaperRotation||0)<interval)return;
+    const imported:string[]=JSON.parse(localStorage.getItem("winterfall-wallpapers")||"[]");
+    const palettes=[["#10263d","#b8d0dc"],["#4b2530","#e0a56c"],["#43334e","#e6a9b8"],["#244b48","#e6c77e"],["#080d25","#435b86"],["#092d3a","#6c6ba6"]];
+    const index=((Number(stored.wallpaperIndex)||0)+1)%(imported.length||palettes.length);
+    if(imported.length){invoke("set_wallpaper_from_path",{path:imported[index]}).then(()=>{stored.wallpaperIndex=index;stored.lastWallpaperRotation=Date.now();localStorage.setItem("winterfall-settings",JSON.stringify(stored));}).catch(()=>{});return;}
+    const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;
+    const ctx=canvas.getContext("2d");if(!ctx)return;
+    const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palettes[index][0]);gradient.addColorStop(1,palettes[index][1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);
+    const glow=ctx.createRadialGradient(1450,260,10,1450,260,450);glow.addColorStop(0,"rgba(255,239,211,.62)");glow.addColorStop(1,"rgba(255,239,211,0)");ctx.fillStyle=glow;ctx.fillRect(900,0,1020,800);
+    ctx.fillStyle="rgba(5,15,25,.42)";ctx.beginPath();ctx.moveTo(0,800);ctx.quadraticCurveTo(420,450,850,790);ctx.quadraticCurveTo(1320,430,1920,780);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();
+    invoke("set_desktop_wallpaper",{dataUrl:canvas.toDataURL("image/png")}).then(()=>{
+      stored.wallpaperIndex=index;stored.lastWallpaperRotation=Date.now();localStorage.setItem("winterfall-settings",JSON.stringify(stored));
+    }).catch(()=>{});
+   }catch{}
+  };
+  const timer=window.setInterval(rotate,60*1000);return()=>window.clearInterval(timer);
+ },[]);
  const loadWeather=async(lat:number,lon:number)=>{
   setWeatherStatus("Checking the forecast…");
   try{
@@ -47,6 +84,15 @@ function Dashboard(){
    const data=await response.json(),now=data.current;
    const result:WeatherNow={temperature:Math.round(now.temperature_2m),code:now.weather_code,wind:Math.round(now.wind_speed_10m),description:weatherDescription(now.weather_code)};
    setWeather(result);setWeatherStatus("Updated just now");if(s.autoWeather)update({scene:weatherScene(result.code)});
+   const preferences=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");
+   if(preferences.weatherMatchedWallpaper){
+    const category=weatherCategory(result.code),tags:Record<string,string>=JSON.parse(localStorage.getItem("winterfall-wallpaper-tags")||"{}"),collection:string[]=JSON.parse(localStorage.getItem("winterfall-wallpapers")||"[]");
+    const matched=collection.find(path=>(tags[path]||"any")===category);
+    if(matched){invoke("set_wallpaper_from_path",{path:matched}).catch(()=>{});return;}
+    const palette=result.code>=71&&result.code<=86?["#10263d","#b8d0dc"]:result.code>=95?["#171d32","#68768d"]:(result.code>=51&&result.code<=82)?["#183446","#779aa8"]:(result.code===0?["#244b48","#e6c77e"]:["#293b50","#b7c6ce"]);
+    const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;const ctx=canvas.getContext("2d");
+    if(ctx){const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palette[0]);gradient.addColorStop(1,palette[1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);ctx.fillStyle="rgba(5,15,25,.38)";ctx.beginPath();ctx.moveTo(0,820);ctx.quadraticCurveTo(450,490,900,800);ctx.quadraticCurveTo(1400,470,1920,790);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();invoke("set_desktop_wallpaper",{dataUrl:canvas.toDataURL("image/png")}).catch(()=>{});}
+   }
   }catch{setWeatherStatus("Couldn't retrieve weather. Check your connection and try again.");}
  };
  useEffect(()=>{
@@ -78,7 +124,7 @@ function Dashboard(){
   {["Overview","Environments","Effects","Weather & Wallpaper","Soundscape","Settings"].map((n,i)=>{const I=[CloudSun,Snowflake,Activity,MapPin,AudioLines,Settings2][i];return <button className={tab===n?"nav active":"nav"} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>})}
   <div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 05 · 0.5.0</small></div>
  </aside><main className="main"><header><span>WINTERFALL <i>/</i> {tab.toUpperCase()}</span><div className="live"><span className="status-dot"/>{s.active?"ATMOSPHERE ACTIVE":"ATMOSPHERE PAUSED"}</div></header><section className="page">
-  <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
+  <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("open_customization_window")}>Customise desktop ↗</button><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
   {tab==="Overview"||tab==="Environments"?<><div className="hero"><div className="moon"/><div className="mountain m1"/><div className="mountain m2"/><div className="pine p1"/><div className="pine p2"/><div className="cabin"><div/><i/><i/></div><div className="ground"/><div className="hero-copy"><label><Snowflake size={13}/> CURRENT ENVIRONMENT</label><h2>{current.name}</h2><p>{current.desc}</p><button className="primary" onClick={()=>update({active:!s.active})}>{s.active?<Pause size={15}/>:<Play size={15}/>} {s.active?"Pause atmosphere":"Resume atmosphere"}</button></div><div className="hero-tag">✦ &nbsp; LIVE SCENE</div></div>
    <div className="section-head"><div><label>DISCOVER</label><h2>Choose your environment</h2></div><span>07 SCENES</span></div>
    <div className="scene-grid">{scenes.map(x=>{const I=x.icon;return <button key={x.id} className={"scene "+(s.scene===x.id?"chosen":"")} onClick={()=>update({scene:x.id})}><div className={"scene-art art-"+x.id}><small>{x.tag}</small><I size={36}/></div><div className="scene-info"><div><b>{x.name}</b><small>{x.desc}</small></div><span>{s.scene===x.id?"✓":"＋"}</span></div></button>})}</div></>:null}
@@ -92,9 +138,9 @@ function Dashboard(){
    <div className="note"><Gauge size={18}/><span><b>Privacy first.</b> Weather lookup uses the city you enter and Open-Meteo. Winterfall does not request your device location; your window positions remain local.</span></div>
   </div>:null}
   {tab==="Effects"||tab==="Settings"||tab==="Soundscape"?<div className="panel"><div className="panel-head"><div><label>{tab.toUpperCase()}</label><h2>{tab==="Effects"?"Atmosphere controls":tab==="Soundscape"?"Ambient audio":"Application preferences"}</h2></div><Settings2/></div>
-   {tab!=="Soundscape"?<><div className="setting"><div><b>Atmosphere intensity</b><small>Adjust the density of desktop effects</small></div><div className="range"><input type="range" min="0" max="100" value={s.intensity} onChange={e=>update({intensity:+e.target.value})}/><b>{s.intensity}%</b></div></div><div className="setting"><div><b>Performance profile</b><small>Balance visual detail and resource use</small></div><select value={s.performance} onChange={e=>update({performance:e.target.value})}><option>Battery saver</option><option>Balanced</option><option>High quality</option></select></div></>:<><div className="setting"><div><b>Soundscape</b><small>Ambient audio layer (coming in Phase 7)</small></div><button className={"switch "+(s.sounds?"on":"")} onClick={()=>update({sounds:!s.sounds})}/></div><div className="setting"><div><b>Volume</b><small>Master ambience volume</small></div><div className="range"><input type="range" min="0" max="100" value={s.volume} onChange={e=>update({volume:+e.target.value})}/><b>{s.volume}%</b></div></div></>}
+   {tab!=="Soundscape"?<><div className="setting"><div><b>Atmosphere intensity</b><small>Adjust the density of desktop effects</small></div><div className="range"><input type="range" min="0" max="100" value={s.intensity} onChange={e=>update({intensity:+e.target.value})}/><b>{s.intensity}%</b></div></div><div className="setting"><div><b>Performance profile</b><small>Balance visual detail and resource use</small></div><select value={s.performance} onChange={e=>update({performance:e.target.value})}><option>Battery saver</option><option>Balanced</option><option>High quality</option></select></div></>:<><div className="setting"><div><b>Soundscape studio</b><small>Open the procedural ambient audio controls, choose a sound profile and adjust its volume.</small></div><button className="primary" onClick={()=>invoke("open_customization_window")}>Open soundscape studio</button></div></>}
    <div className="note"><Gauge size={18}/> <span><b>Built for everyday hardware.</b> Performance controls are designed with integrated graphics and low-power systems in mind.</span></div><button className="reset" onClick={()=>setS(base)}>Reset preferences</button>
   </div>:null}
  </section></main></div>;
 }
-export default function App(){return new URLSearchParams(window.location.search).get("overlay")==="1"?<Overlay/>:<Dashboard/>;}
+export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:<Dashboard/>;}

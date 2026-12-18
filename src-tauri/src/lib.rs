@@ -116,8 +116,18 @@ fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<Stri
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETDESKWALLPAPER, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        let original_record = directory.join("winterfall-original-wallpaper.txt");
+        if !original_record.exists() {
+            let mut buffer = vec![0u16; 32768];
+            let ok = unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, buffer.len() as u32, buffer.as_mut_ptr() as *mut _, 0) };
+            if ok != 0 {
+                let end = buffer.iter().position(|v| *v == 0).unwrap_or(buffer.len());
+                let current = std::ffi::OsString::from_wide(&buffer[..end]);
+                let _ = std::fs::write(&original_record, std::path::PathBuf::from(current).to_string_lossy().as_bytes());
+            }
+        }
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
         let result = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wide.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) };
         if result == 0 { return Err("Windows could not apply this wallpaper".into()); }
@@ -129,41 +139,257 @@ fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<Stri
 }
 
 #[tauri::command]
+fn restore_original_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let record = directory.join("winterfall-original-wallpaper.txt");
+    let path = std::fs::read_to_string(&record).map_err(|_| "No previous wallpaper has been recorded yet".to_string())?;
+    if !std::path::Path::new(&path).exists() { return Err("The previous wallpaper file is no longer available".into()); }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        let wide: Vec<u16> = std::path::Path::new(&path).as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let result = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wide.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) };
+        if result == 0 { return Err("Windows could not restore the previous wallpaper".into()); }
+        let _ = std::fs::remove_file(record);
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    Err("Wallpaper restore is supported on Windows only".into())
+}
+
+#[tauri::command]
+fn import_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
+    let (header, encoded) = data_url.split_once(',').ok_or("Invalid image data")?;
+    let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported image data")?;
+    let extension = match mime { "image/jpeg"=>"jpg", "image/png"=>"png", "image/bmp"=>"bmp", _=>return Err("Choose JPG, PNG or BMP".into()) };
+    let bytes=base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_|"Could not decode image")?;
+    if bytes.len()>40*1024*1024{return Err("Wallpaper must be smaller than 40 MB".into());}
+    let directory=app.path().app_data_dir().map_err(|e|e.to_string())?.join("wallpapers");
+    std::fs::create_dir_all(&directory).map_err(|e|e.to_string())?;
+    let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e|e.to_string())?.as_millis();
+    let path=directory.join(format!("winterfall-{stamp}.{extension}"));
+    std::fs::write(&path,bytes).map_err(|e|e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn set_wallpaper_from_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("wallpapers").canonicalize().map_err(|e|e.to_string())?;
+    let file=std::path::PathBuf::from(path).canonicalize().map_err(|e|e.to_string())?;
+    if !file.starts_with(&root){return Err("Wallpaper must be inside Winterfall's imported collection".into());}
+    #[cfg(target_os = "windows")]
+    { use std::os::windows::ffi::{OsStrExt,OsStringExt}; use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW,SPI_GETDESKWALLPAPER,SPI_SETDESKWALLPAPER,SPIF_SENDCHANGE,SPIF_UPDATEINIFILE};
+      let record=app.path().app_data_dir().map_err(|e|e.to_string())?.join("winterfall-original-wallpaper.txt");
+      if !record.exists(){let mut buffer=vec![0u16;32768];let ok=unsafe{SystemParametersInfoW(SPI_GETDESKWALLPAPER,buffer.len() as u32,buffer.as_mut_ptr() as *mut _,0)};if ok!=0{let end=buffer.iter().position(|v|*v==0).unwrap_or(buffer.len());let current=std::ffi::OsString::from_wide(&buffer[..end]);let _=std::fs::write(&record,std::path::PathBuf::from(current).to_string_lossy().as_bytes());}}
+      let wide:Vec<u16>=file.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+      let result=unsafe{SystemParametersInfoW(SPI_SETDESKWALLPAPER,0,wide.as_ptr() as *mut _,SPIF_UPDATEINIFILE|SPIF_SENDCHANGE)};
+      if result==0{return Err("Windows could not apply this wallpaper".into());} Ok(()) }
+    #[cfg(not(target_os = "windows"))]
+    Err("Wallpaper is supported on Windows only".into())
+}
+
+#[cfg(target_os = "windows")]
+fn attach_wallpaper_window_to_desktop(hwnd: windows_sys::Win32::Foundation::HWND) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::{BOOL, LPARAM, HWND};
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    struct Search { shell: Vec<u16>, worker: Vec<u16>, found: HWND }
+    unsafe extern "system" fn find_worker(top: HWND, data: LPARAM) -> BOOL {
+        let search = &mut *(data as *mut Search);
+        let shell = FindWindowExW(top, std::ptr::null_mut(), search.shell.as_ptr(), std::ptr::null());
+        if !shell.is_null() {
+            let worker = FindWindowExW(std::ptr::null_mut(), top, search.worker.as_ptr(), std::ptr::null());
+            if !worker.is_null() { search.found = worker; return 0; }
+        }
+        1
+    }
+    let progman_name: Vec<u16> = "Progman".encode_utf16().chain(std::iter::once(0)).collect();
+    let progman = unsafe { FindWindowW(progman_name.as_ptr(), std::ptr::null()) };
+    if !progman.is_null() { unsafe { SendMessageW(progman, 0x052C, 0, 0); } }
+    let mut search = Search {
+        shell: "SHELLDLL_DefView".encode_utf16().chain(std::iter::once(0)).collect(),
+        worker: "WorkerW".encode_utf16().chain(std::iter::once(0)).collect(),
+        found: std::ptr::null_mut(),
+    };
+    unsafe { EnumWindows(Some(find_worker), &mut search as *mut Search as LPARAM); }
+    if search.found.is_null() { return Err("Windows desktop wallpaper host was not found".into()); }
+    unsafe {
+        SetParent(hwnd, search.found);
+        let style = GetWindowLongW(hwnd, GWL_STYLE);
+        SetWindowLongW(hwnd, GWL_STYLE, (style & !(WS_POPUP as i32)) | WS_CHILD as i32);
+        let ok = SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        if ok == 0 { return Err("Could not position the animated wallpaper behind desktop icons".into()); }
+    }
+    Ok(())
+}
+
+fn spawn_animated_wallpaper(app: &tauri::AppHandle, path: &std::path::Path) -> Result<(), String> {
+    let old: Vec<_> = app.webview_windows().into_iter()
+        .filter(|(label, _)| label.starts_with("animated-wallpaper-"))
+        .map(|(_, window)| window).collect();
+    for window in old { let _ = window.close(); }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let position = monitor.position();
+        let size = monitor.size();
+        let scale = monitor.scale_factor();
+        let window = WebviewWindowBuilder::new(app, format!("animated-wallpaper-{index}"), WebviewUrl::App("index.html?wallpaper=1".into()))
+            .title("Winterfall Animated Wallpaper")
+            .position(position.x as f64 / scale, position.y as f64 / scale)
+            .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+            .decorations(false).shadow(false).skip_taskbar(true).focused(false).visible(false).resizable(false)
+            .build().map_err(|e| e.to_string())?;
+        #[cfg(target_os = "windows")]
+        {
+            let native = window.hwnd().map_err(|e| e.to_string())?;
+            attach_wallpaper_window_to_desktop(native.0 as windows_sys::Win32::Foundation::HWND)?;
+        }
+        window.show().map_err(|e| e.to_string())?;
+    }
+    let _ = path;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_animated_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<(), String> {
+    let (header, encoded) = data_url.split_once(',').ok_or("Invalid media data")?;
+    let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported media data")?;
+    let extension = match mime { "video/mp4"=>"mp4", "video/webm"=>"webm", "image/gif"=>"gif", _=>return Err("Choose MP4, WebM or GIF media".into()) };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Could not decode media")?;
+    if bytes.len() > 120 * 1024 * 1024 { return Err("Animated wallpaper must be smaller than 120 MB".into()); }
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?.join("wallpapers");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let path = directory.join(format!("animated-current.{extension}"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    std::fs::write(directory.join("animated-wallpaper.txt"), path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    spawn_animated_wallpaper(&app, &path)
+}
+
+#[tauri::command]
+fn get_animated_wallpaper_path(app: tauri::AppHandle) -> Result<String, String> {
+    let record = app.path().app_data_dir().map_err(|e| e.to_string())?.join("wallpapers").join("animated-wallpaper.txt");
+    let path = std::fs::read_to_string(record).map_err(|_| "No animated wallpaper is selected".to_string())?;
+    if !std::path::Path::new(&path).exists() { return Err("Animated wallpaper file is missing".into()); }
+    Ok(path)
+}
+
+#[tauri::command]
+fn stop_animated_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
+    let windows: Vec<_> = app.webview_windows().into_iter()
+        .filter(|(label, _)| label.starts_with("animated-wallpaper-"))
+        .map(|(_, window)| window).collect();
+    for window in windows { window.close().map_err(|e| e.to_string())?; }
+    if let Ok(directory)=app.path().app_data_dir(){let _=std::fs::remove_file(directory.join("wallpapers").join("animated-wallpaper.txt"));}
+    Ok(())
+}
+
+#[tauri::command]
+fn open_customization_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("customization") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, "customization", WebviewUrl::App("index.html?customize=1".into()))
+        .title("Winterfall — Customisation")
+        .inner_size(920.0, 820.0)
+        .min_inner_size(700.0, 620.0)
+        .center()
+        .resizable(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[derive(Clone, Serialize)]
+struct MonitorInfo {
+    index: usize,
+    name: String,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+}
+
+#[tauri::command]
+fn get_monitors(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    Ok(monitors.into_iter().enumerate().map(|(index, monitor)| {
+        let position = monitor.position();
+        let size = monitor.size();
+        MonitorInfo {
+            index,
+            name: monitor.name().cloned().unwrap_or_else(|| format!("Display {}", index + 1)),
+            x: position.x, y: position.y,
+            width: size.width, height: size.height,
+            scale_factor: monitor.scale_factor(),
+        }
+    }).collect())
+}
+
+#[tauri::command]
+fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let manager = app.autolaunch();
+    if enabled { manager.enable().map_err(|e| e.to_string())?; }
+    else { manager.disable().map_err(|e| e.to_string())?; }
+    manager.is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
 fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
-    let window=app.get_webview_window("overlay").ok_or_else(||"Desktop overlay is unavailable".to_string())?;
-    if enabled { window.show().map_err(|e|e.to_string())?; }
-    else { window.hide().map_err(|e|e.to_string())?; }
+    let overlays: Vec<_> = app.webview_windows().into_iter()
+        .filter(|(label, _)| label.starts_with("overlay-"))
+        .map(|(_, window)| window).collect();
+    if overlays.is_empty() { return Err("Desktop overlays are unavailable".into()); }
+    for window in overlays {
+        if enabled { window.show().map_err(|e| e.to_string())?; }
+        else { window.hide().map_err(|e| e.to_string())?; }
+    }
     Ok(())
 }
 
 #[cfg_attr(mobile,tauri::mobile_entry_point)]
 pub fn run(){
- tauri::Builder::default().plugin(tauri_plugin_opener::init())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper])
+ tauri::Builder::default()
+ .plugin(tauri_plugin_opener::init())
+ .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None::<Vec<&str>>))
+ .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {
+   use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
+   if event.state() == ShortcutState::Pressed {
+     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyW) { let _ = app.emit("winterfall://shortcut-toggle-overlay", ()); }
+     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
+   }
+ }).build())
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
  .on_window_event(|window,event|{
-   if window.label()=="main" {
+   if window.label()=="main" || window.label()=="customization" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
    }
  })
  .setup(|app|{
-  let overlay=WebviewWindowBuilder::new(app,"overlay",WebviewUrl::App("index.html?overlay=1".into()))
-   .title("Winterfall Atmosphere")
-   .fullscreen(true)
-   .transparent(true)
-   .no_redirection_bitmap(true)
-   .decorations(false)
-   .shadow(false)
-   .always_on_top(true)
-   .skip_taskbar(true)
-   .focused(false)
-   .visible(false)
-   .resizable(false)
-   .build()?;
-  overlay.set_ignore_cursor_events(true)?;
+  use tauri_plugin_global_shortcut::GlobalShortcutExt;
+  app.global_shortcut().register("ctrl+alt+w")?;
+  app.global_shortcut().register("ctrl+alt+p")?;
+  let monitors = app.available_monitors()?;
+  for (index, monitor) in monitors.iter().enumerate() {
+   let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+   let overlay = WebviewWindowBuilder::new(app, format!("overlay-{index}"), WebviewUrl::App(format!("index.html?overlay=1&monitor={index}").into()))
+    .title("Winterfall Atmosphere")
+    .position(position.x as f64 / scale, position.y as f64 / scale)
+    .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+    .transparent(true).no_redirection_bitmap(true).decorations(false).shadow(false)
+    .always_on_top(true).skip_taskbar(true).focused(false).visible(false).resizable(false).build()?;
+   overlay.set_ignore_cursor_events(true)?;
+  }
 
+  if let Ok(record) = app.path().app_data_dir().map(|p| p.join("wallpapers").join("animated-wallpaper.txt")) {
+   if let Ok(path) = std::fs::read_to_string(record) { if std::path::Path::new(&path).exists() { let _ = spawn_animated_wallpaper(app.handle(), std::path::Path::new(&path)); } }
+  }
   let show=MenuItem::with_id(app,"show","Open Winterfall",true,None::<&str>)?;
   let pause=MenuItem::with_id(app,"pause","Pause atmosphere",true,None::<&str>)?;
   let sep=tauri::menu::PredefinedMenuItem::separator(app)?;

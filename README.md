@@ -73,3 +73,35 @@ Source files have been committed. Automated Windows CI is being used to check th
 - A local image picker applies a JPG, PNG or BMP image as the actual Windows desktop wallpaper through the native Windows API. The selected image is copied into Winterfall's app-data folder; it is not uploaded.
 - Weather requests send the selected city coordinates to Open-Meteo. No location is collected automatically.
 - Runtime verification on a Windows desktop is still required, including wallpaper application and weather-driven scene changes.
+
+
+## Expanded desktop control centre
+
+The development branch now includes a dedicated native Customisation window with:
+- Particle colour, size, speed, density, opacity, brightness, gravity, turbulence and wind controls.
+- Snow accumulation depth, melting and rain-on-window controls.
+- Per-display overlay enablement and monitor discovery. Winterfall creates a transparent overlay window for each connected display.
+- Windows startup registration and global shortcuts: Ctrl + Alt + W toggles all overlays; Ctrl + Alt + P pauses or resumes the atmosphere.
+- A generated seasonal wallpaper gallery with live previews, wallpaper rotation intervals, weather-matched palettes and restoration of the previous Windows wallpaper.
+- A local procedural soundscape studio with winter wind, rain, forest and summer-night profiles and a live volume control.
+- Application accent colour, compact layout, weather automation and smoother scene transitions.
+- User-created atmosphere presets.
+
+### Wallpaper and animation note
+
+The built-in wallpaper gallery creates static Windows wallpaper images locally. Standard Windows wallpaper setting does not provide native animated-wallpaper playback; Winterfall's animated weather and seasonal particle layer remains a separate transparent desktop overlay. The soundscape is generated locally in the Customisation window and plays while that window remains open.
+
+The expanded feature branch is under active development. Native behaviour and installer integration still need validation on Windows hardware.
+
+
+## Extended desktop customisation
+
+The customisation studio now supports:
+- Importing personal JPG, PNG and BMP wallpaper collections into Winterfall's app-data folder; GIF is supported by the animated wallpaper engine.
+- Assigning imported still wallpapers to weather categories (clear, cloudy, rain, storm or snow), so weather automation can select a matching image.
+- Wallpaper rotation across imported images, with the built-in seasonal designs retained as a fallback.
+- A native Windows animated wallpaper layer for looping MP4, WebM and GIF media. The layer is hosted behind desktop icons using the Windows desktop WorkerW host and is recreated for connected displays.
+- Soundscape playback that survives hiding the customisation studio; closing the studio hides its window rather than destroying its audio context.
+- Per-monitor enablement, scene, intensity, particle colour and effect offsets.
+
+Imported media is stored locally under Winterfall's application data directory. Animated wallpaper uses the Windows desktop host and may require runtime validation across different Windows 11 builds and display arrangements. The CI build checks compile-time compatibility; it does not replace on-device testing.
