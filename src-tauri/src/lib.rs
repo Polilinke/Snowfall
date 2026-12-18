@@ -159,8 +159,8 @@ fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Strin
 
 #[cfg_attr(mobile,tauri::mobile_entry_point)]
 pub fn run(){
- tauri::Builder::default().plugin(tauri_plugin_opener::init())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,open_customization_window])
+ tauri::Builder::default()\n .plugin(tauri_plugin_opener::init())\n .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None::<Vec<&str>>))\n .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {\n   use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};\n   if event.state() == ShortcutState::Pressed {\n     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyW) { let _ = app.emit("winterfall://shortcut-toggle-overlay", ()); }\n     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }\n   }\n }).build())
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
  .on_window_event(|window,event|{
    if window.label()=="main" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
