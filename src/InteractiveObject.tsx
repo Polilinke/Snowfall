@@ -1,7 +1,8 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {getCurrentWindow} from "@tauri-apps/api/window";
 
 export default function InteractiveObject(){
+ useEffect(()=>{document.documentElement.classList.add("winterfall-overlay-mode");return()=>document.documentElement.classList.remove("winterfall-overlay-mode")},[]);
  const [lit,setLit]=useState(true);
  const [hue,setHue]=useState(0);
  const hues=["#bde8ff","#e7c7ff","#ffe5b5","#c6f4dc"];
