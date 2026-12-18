@@ -92,3 +92,16 @@ The development branch now includes a dedicated native Customisation window with
 The built-in wallpaper gallery creates static Windows wallpaper images locally. Standard Windows wallpaper setting does not provide native animated-wallpaper playback; Winterfall's animated weather and seasonal particle layer remains a separate transparent desktop overlay. The soundscape is generated locally in the Customisation window and plays while that window remains open.
 
 The expanded feature branch is under active development. Native behaviour and installer integration still need validation on Windows hardware.
+
+
+## Extended desktop customisation
+
+The customisation studio now supports:
+- Importing personal JPG, PNG, BMP and GIF wallpaper collections into Winterfall's app-data folder.
+- Assigning imported still wallpapers to weather categories (clear, cloudy, rain, storm or snow), so weather automation can select a matching image.
+- Wallpaper rotation across imported images, with the built-in seasonal designs retained as a fallback.
+- A native Windows animated wallpaper layer for looping MP4, WebM and GIF media. The layer is hosted behind desktop icons using the Windows desktop WorkerW host and is recreated for connected displays.
+- Soundscape playback that survives hiding the customisation studio; closing the studio hides its window rather than destroying its audio context.
+- Per-monitor enablement, scene, intensity, particle colour and effect offsets.
+
+Imported media is stored locally under Winterfall's application data directory. Animated wallpaper uses the Windows desktop host and may require runtime validation across different Windows 11 builds and display arrangements. The CI build checks compile-time compatibility; it does not replace on-device testing.
