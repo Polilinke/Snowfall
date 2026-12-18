@@ -129,6 +129,24 @@ fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<Stri
 }
 
 #[tauri::command]
+fn open_customization_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("customization") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, "customization", WebviewUrl::App("index.html?customize=1".into()))
+        .title("Winterfall — Customisation")
+        .inner_size(920.0, 820.0)
+        .min_inner_size(700.0, 620.0)
+        .center()
+        .resizable(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
