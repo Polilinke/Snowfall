@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 
-type Settings={active:boolean;scene:string;intensity:number;performance:string};
-const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced"};
+type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean};
+const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false};
 function readSettings():Settings{
   try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")};}
   catch{return defaults;}
@@ -25,10 +25,10 @@ export default function Overlay(){
   useEffect(()=>{
     document.documentElement.classList.add("winterfall-overlay-mode");
     const sync=()=>setSettings(readSettings());
-    window.addEventListener("storage",sync);
+    window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);
     return ()=>{
       document.documentElement.classList.remove("winterfall-overlay-mode");
-      window.removeEventListener("storage",sync);
+      window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync);
     };
   },[]);
   useEffect(()=>{
@@ -44,9 +44,9 @@ export default function Overlay(){
     const random=(min:number,max:number)=>min+Math.random()*(max-min);
     const makeParticle=(scatter:boolean):Particle=>({
       x:random(0,width),y:scatter?random(0,height):random(-50,-8),
-      size:random(1,scene==="rain"||scene==="storm"?2.4:3.2),
-      speed:scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):random(15,52),
-      drift:random(-18,18),alpha:random(.22,.78),phase:random(0,Math.PI*2),
+      size:random(1,scene==="rain"||scene==="storm"?2.4:3.2)*(settings.particleSize/100),
+      speed:(scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):random(15,52))*(settings.particleSpeed/100),
+      drift:random(-18,18)+(settings.wind/3),alpha:random(.22,.78),phase:random(0,Math.PI*2),
       rotation:random(0,Math.PI*2),spin:random(-1.8,1.8),length:random(9,22)
     });
     const resize=()=>{
@@ -85,7 +85,7 @@ export default function Overlay(){
           }
           let pile=snowDepthRef.current.get(win.id)||{depth:0,seen:time};
           pile.seen=time;
-          if(settings.active&&settings.intensity>0)pile.depth=Math.min(13,pile.depth+dt*.32*(settings.intensity/58));
+          if(settings.active&&settings.intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(settings.intensity/58));\n          else if(settings.melting&&pile.depth>0)pile.depth=Math.max(0,pile.depth-dt*.22);
           snowDepthRef.current.set(win.id,pile);
           if(pile.depth>0.15){
             for(const [a,b] of segments){
@@ -108,6 +108,23 @@ export default function Overlay(){
         }
         for(const [id,pile] of snowDepthRef.current)if(!liveIds.has(id)&&time-pile.seen>5000)snowDepthRef.current.delete(id);
       }
+      if(settings.active&&settings.rainOnWindows&&(scene==="rain"||scene==="storm")){
+        const dpr=Math.max(1,window.devicePixelRatio||1);
+        for(const win of windowsRef.current){
+          const left=Math.max(0,win.left/dpr),right=Math.min(width,win.right/dpr);
+          const top=Math.max(0,win.top/dpr),bottom=Math.min(height,win.bottom/dpr);
+          if(right-left<80||bottom-top<80)continue;
+          ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+          for(let k=0;k<18;k++){
+            const seed=(win.id%997+k*53)%997;
+            const x=left+(seed/997)*(right-left);
+            const y=top+(((seed*37+Math.floor(time/55)*3)%997)/997)*(bottom-top);
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-1.2,y+5+((k%3)*2));
+            ctx.strokeStyle="rgba(190,220,238,"+(.13+(k%4)*.035)*(settings.opacity/100)+")";ctx.lineWidth=1;ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
       if(settings.active&&settings.intensity>0){
         if(scene==="snow"){
           for(const p of particles){
@@ -115,7 +132,7 @@ export default function Overlay(){
             if(p.y>height+12)reset(p);
             if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
             ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-            ctx.fillStyle="rgba(235,246,255,"+p.alpha+")";ctx.fill();
+            ctx.globalAlpha=p.alpha*(settings.opacity/100);ctx.fillStyle=settings.particleColor;ctx.fill();ctx.globalAlpha=1;
           }
         }
         if(scene==="rain"||scene==="storm"){
@@ -123,7 +140,7 @@ export default function Overlay(){
             p.y+=p.speed*dt;p.x+=(p.drift-45)*dt;
             if(p.y>height+30)reset(p);
             ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-5,p.y+p.length);
-            ctx.strokeStyle="rgba(174,211,235,"+(p.alpha*.58)+")";ctx.lineWidth=p.size*.75;ctx.stroke();
+            ctx.globalAlpha=p.alpha*(settings.opacity/100);ctx.strokeStyle=settings.particleColor;ctx.lineWidth=p.size*.75;ctx.stroke();ctx.globalAlpha=1;
           }
         }
         if(scene==="autumn"||scene==="cherry"){
