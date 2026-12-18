@@ -119,3 +119,31 @@ The soundscape studio now provides:
 - Playback continues while the Customisation window is hidden; the native close action hides that window instead of destroying its WebView and audio context.
 
 Audio playback is started by the user from the Soundscape Studio. It runs in the Winterfall process while the app is running; exiting Winterfall ends playback. Native Windows runtime behaviour, audio quality and hidden-window playback still need verification on the target laptop.
+
+
+## Phase 7 — interactive desktop objects
+
+- Adds the optional Frostlight ambient object as its own small, transparent native window on each connected display.
+- Drag an orb to reposition it; click it to toggle its glow and cycle through four colour treatments.
+- The object window is separate from the full-screen click-through particle overlay. Ordinary desktop areas remain available for normal mouse interaction.
+- Objects are opt-in and can be hidden from the Customisation Studio.
+
+## Phase 8 — multi-monitor and performance refinement
+
+- Reconciles Winterfall overlay windows against the current Windows display topology while the app is running. Newly connected displays receive an overlay; removed displays have their overlay closed.
+- Existing overlays are resized and repositioned using each monitor's scale factor.
+- The monitor studio refreshes its display list and retains independent scene, intensity, particle colour, offsets and enablement controls per display.
+- Performance profiles now cap both rendering frequency and canvas resolution: Battery saver targets 24 FPS, Balanced 40 FPS and High quality 60 FPS, with particle counts capped to avoid unbounded work.
+- Each overlay remains a separate native window; the main dashboard, audio and desktop object windows are independent.
+
+## Phase 9 — Windows packaging and release pipeline
+
+- Application version is now 0.2.0 across the frontend, Tauri configuration and Rust package.
+- GitHub Actions builds the frontend, checks native Rust code, and packages both NSIS (.exe) and MSI (.msi) installers on Windows.
+- Successful workflow runs upload a 30-day `Winterfall-Windows-Installers` artifact.
+- Pushing a version tag such as `v0.2.0` publishes a GitHub Release with both installer formats attached.
+- Install mode is per-user for the NSIS installer. The application remains unsigned; Windows SmartScreen may display its normal publisher warning until a code-signing certificate is configured.
+
+### Final validation notes
+
+The source and Windows packaging pipeline are implemented, but CI packaging and actual on-device testing are separate checks. The installer must complete its first Windows Actions run before an installer artifact can be downloaded. The following still require testing on a real Windows desktop: drag behaviour and click-through boundaries for Frostlight, hot-plugging mixed-DPI displays, animated wallpaper WorkerW compatibility, startup registration, sound playback after hiding the studio, and clean install/uninstall. Windows Actions can validate compilation and produce the installer, but cannot prove every desktop-shell behaviour on the target laptop.
