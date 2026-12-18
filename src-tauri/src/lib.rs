@@ -162,7 +162,7 @@ fn restore_original_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
 fn import_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
     let (header, encoded) = data_url.split_once(',').ok_or("Invalid image data")?;
     let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported image data")?;
-    let extension = match mime { "image/jpeg"=>"jpg", "image/png"=>"png", "image/bmp"=>"bmp", "image/gif"=>"gif", _=>return Err("Choose JPG, PNG, BMP or GIF".into()) };
+    let extension = match mime { "image/jpeg"=>"jpg", "image/png"=>"png", "image/bmp"=>"bmp", _=>return Err("Choose JPG, PNG or BMP".into()) };
     let bytes=base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_|"Could not decode image")?;
     if bytes.len()>40*1024*1024{return Err("Wallpaper must be smaller than 40 MB".into());}
     let directory=app.path().app_data_dir().map_err(|e|e.to_string())?.join("wallpapers");
@@ -277,6 +277,7 @@ fn stop_animated_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
         .filter(|(label, _)| label.starts_with("animated-wallpaper-"))
         .map(|(_, window)| window).collect();
     for window in windows { window.close().map_err(|e| e.to_string())?; }
+    if let Ok(directory)=app.path().app_data_dir(){let _=std::fs::remove_file(directory.join("wallpapers").join("animated-wallpaper.txt"));}
     Ok(())
 }
 
