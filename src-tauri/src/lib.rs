@@ -1,4 +1,5 @@
 use serde::Serialize;
+use base64::Engine;
 use tauri::{menu::{Menu,MenuItem},tray::TrayIconBuilder,webview::WebviewWindowBuilder,WebviewUrl,Emitter,Manager,WindowEvent};
 
 #[derive(Clone, Serialize)]
@@ -96,6 +97,38 @@ fn get_visible_windows() -> Vec<DesktopWindow> {
     enumerate_desktop_windows()
 }
 
+
+#[tauri::command]
+fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String, file_name: String) -> Result<String, String> {
+    let (header, encoded) = data_url.split_once(',').ok_or("Invalid image data")?;
+    let mime = header.strip_prefix("data:").and_then(|value| value.strip_suffix(";base64")).ok_or("Unsupported image data")?;
+    let extension = match mime {
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/bmp" => "bmp",
+        "image/webp" => "webp",
+        _ => return Err("Choose a JPG, PNG, BMP or WebP image".into()),
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Could not read image data")?;
+    if bytes.len() > 20 * 1024 * 1024 { return Err("Please choose an image smaller than 20 MB".into()); }
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let path = directory.join(format!("winterfall-wallpaper.{}", extension));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let result = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wide.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) };
+        if result == 0 { return Err("Windows could not apply this wallpaper".into()); }
+    }
+    #[cfg(not(target_os = "windows"))]
+    return Err("Desktop wallpaper is supported on Windows only".into());
+    #[allow(unreachable_code)]
+    Ok(path.to_string_lossy().to_string())
+}
+
 #[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
@@ -110,7 +143,7 @@ fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Strin
 #[cfg_attr(mobile,tauri::mobile_entry_point)]
 pub fn run(){
  tauri::Builder::default().plugin(tauri_plugin_opener::init())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper])
  .on_window_event(|window,event|{
    if window.label()=="main" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
