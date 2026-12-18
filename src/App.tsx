@@ -68,7 +68,7 @@ function Dashboard(){
  const chooseWallpaper=(file?:File)=>{
   if(!file)return;if(file.size>20*1024*1024){setWallpaperStatus("Choose an image smaller than 20 MB.");return;}
   const reader=new FileReader();reader.onload=async()=>{
-   try{const path=await invoke<string>("set_desktop_wallpaper",{dataUrl:reader.result,fileName:file.name});update({wallpaperPath:path});setWallpaperStatus("Windows desktop wallpaper updated.");}
+   try{const path=await invoke<string>("set_desktop_wallpaper",{dataUrl:reader.result});update({wallpaperPath:path});setWallpaperStatus("Windows desktop wallpaper updated.");}
    catch(error){setWallpaperStatus(String(error));}
   };reader.onerror=()=>setWallpaperStatus("Couldn't read that image.");reader.readAsDataURL(file);
  };
