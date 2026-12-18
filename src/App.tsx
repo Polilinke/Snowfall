@@ -48,7 +48,7 @@ function Dashboard(){
  },[]);
  useEffect(()=>{const refresh=()=>invoke("refresh_display_windows").catch(()=>{});refresh();const timer=window.setInterval(refresh,10000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
-  invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
+  invoke("app_ready").then(()=>{setReady(true);if(!localStorage.getItem("winterfall-onboarding-complete"))invoke("open_feature_center").catch(()=>{});}).catch(()=>{});
   if(load().interactiveObjects)invoke("set_interactive_objects_enabled",{enabled:true}).catch(()=>{});
   let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
   listen("winterfall://toggle-pause",()=>{const current=load(),next={...current,active:!current.active};localStorage.setItem("winterfall-settings",JSON.stringify(next));setS(next);window.dispatchEvent(new Event("winterfall-settings-updated"));}).then(f=>offPause=f);
