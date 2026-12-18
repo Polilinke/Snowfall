@@ -14,6 +14,7 @@ export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [settings,setSettings]=useState(readSettings);
   const windowsRef=useRef<DesktopWindow[]>([]);
+  const snowDepthRef=useRef(new Map<number,{depth:number;seen:number}>());
   useEffect(()=>{
     let alive=true;
     const refresh=()=>invoke<DesktopWindow[]>("get_visible_windows").then(items=>{if(alive)windowsRef.current=items}).catch(()=>{});
@@ -37,7 +38,6 @@ export default function Overlay(){
     if(!ctx)return;
     let width=0,height=0,raf=0,last=0,lightning=0,nextFlash=0;
     let particles:Particle[]=[];
-    const snowDepth=new Map<number,{depth:number;seen:number}>();
     const quality=settings.performance==="Battery saver"?0.42:settings.performance==="High quality"?1.25:0.78;
     const count=Math.max(0,Math.round(settings.intensity*quality));
     const scene=settings.scene;
@@ -83,10 +83,10 @@ export default function Overlay(){
               segments=remaining;
             }
           }
-          let pile=snowDepth.get(win.id)||{depth:0,seen:time};
+          let pile=snowDepthRef.current.get(win.id)||{depth:0,seen:time};
           pile.seen=time;
           if(settings.active&&settings.intensity>0)pile.depth=Math.min(13,pile.depth+dt*.32*(settings.intensity/58));
-          snowDepth.set(win.id,pile);
+          snowDepthRef.current.set(win.id,pile);
           if(pile.depth>0.15){
             for(const [a,b] of segments){
               const left=Math.max(0,a),right=Math.min(width,b);
@@ -106,7 +106,7 @@ export default function Overlay(){
             }
           }
         }
-        for(const [id,pile] of snowDepth)if(!liveIds.has(id)&&time-pile.seen>5000)snowDepth.delete(id);
+        for(const [id,pile] of snowDepthRef.current)if(!liveIds.has(id)&&time-pile.seen>5000)snowDepthRef.current.delete(id);
       }
       if(settings.active&&settings.intensity>0){
         if(scene==="snow"){
