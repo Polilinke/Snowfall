@@ -40,10 +40,11 @@ export default function Overlay(){
     let width=0,height=0,raf=0,last=0,lightning=0,nextFlash=0;
     if(settings.weatherTransitions){canvas.style.transition="opacity 650ms ease";canvas.style.opacity="0";requestAnimationFrame(()=>{canvas.style.opacity="1"});}else{canvas.style.transition="none";canvas.style.opacity="1";}
     let particles:Particle[]=[];
-    const quality=settings.performance==="Battery saver"?0.42:settings.performance==="High quality"?1.25:0.78;
+    const quality=settings.performance==="Battery saver"?0.38:settings.performance==="High quality"?1.15:0.72;
+    const frameInterval=settings.performance==="Battery saver"?1000/24:settings.performance==="High quality"?1000/60:1000/40;
     const monitorConfig=settings.monitorSettings?.[monitorIndex];
     const intensity=monitorConfig?.intensity??settings.intensity;
-    const count=Math.max(0,Math.round(intensity*quality*(settings.particleDensity/100)));
+    const count=Math.min(320,Math.max(0,Math.round(intensity*quality*(settings.particleDensity/100))));
     const scene=monitorConfig?.scene||settings.scene;
     const particleColor=monitorConfig?.particleColor||settings.particleColor;
     const offsetX=monitorConfig?.offsetX||0,offsetY=monitorConfig?.offsetY||0;
@@ -56,7 +57,7 @@ export default function Overlay(){
       rotation:random(0,Math.PI*2),spin:random(-1.8,1.8),length:random(9,22)
     });
     const resize=()=>{
-      const dpr=Math.min(window.devicePixelRatio||1,1.25);
+      const dpr=Math.min(window.devicePixelRatio||1,settings.performance==="Battery saver"?0.9:settings.performance==="High quality"?1.25:1);
       width=window.innerWidth;height=window.innerHeight;
       canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
       canvas.style.width=width+"px";canvas.style.height=height+"px";
@@ -65,7 +66,8 @@ export default function Overlay(){
     };
     const reset=(p:Particle)=>Object.assign(p,makeParticle(false),{x:random(0,width)});
     const draw=(time:number)=>{
-      const dt=Math.min((time-last)/1000||0,.035);last=time;
+      if(time-last<frameInterval){raf=requestAnimationFrame(draw);return;}
+      const dt=Math.min((time-last)/1000||0,.05);last=time;
       ctx.clearRect(0,0,width,height);
       const dpr=Math.max(1,window.devicePixelRatio||1);
       const screenOffsetX=(window.screenX||0)*dpr;
