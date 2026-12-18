@@ -153,7 +153,7 @@ export default function Overlay(){
             if(p.y>height+20)reset(p);
             if(p.x<-20)p.x=width+12;if(p.x>width+20)p.x=-12;
             ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);
-            ctx.fillStyle=scene==="autumn"?"rgba(220,143,70,"+p.alpha+")":"rgba(246,178,197,"+p.alpha+")";
+            ctx.fillStyle=scene==="autumn"?"rgba(220,143,70,"+(p.alpha*settings.opacity*settings.brightness/10000)+")":"rgba(246,178,197,"+(p.alpha*settings.opacity*settings.brightness/10000)+")";
             ctx.beginPath();
             if(scene==="autumn"){ctx.ellipse(0,0,p.size*1.7,p.size*.8,0,0,Math.PI*2);}
             else{ctx.moveTo(0,-p.size);ctx.bezierCurveTo(p.size*2,-p.size*1.8,p.size*2.3,p.size,0,p.size*1.5);ctx.bezierCurveTo(-p.size*2.3,p.size,-p.size*2,-p.size*1.8,0,-p.size);}
@@ -164,7 +164,7 @@ export default function Overlay(){
           for(const p of particles){
             p.phase+=dt*1.6;p.y+=Math.sin(p.phase)*dt*7;p.x+=Math.cos(p.phase*.7)*dt*8;
             if(p.x<0)p.x=width;if(p.x>width)p.x=0;
-            const glow=.35+.45*(.5+.5*Math.sin(time/500+p.phase));
+            const glow=(.35+.45*(.5+.5*Math.sin(time/500+p.phase)))*(settings.opacity/100)*(settings.brightness/100);
             ctx.beginPath();ctx.arc(p.x,p.y,p.size*1.35,0,Math.PI*2);
             ctx.fillStyle="rgba(255,224,139,"+glow+")";ctx.shadowColor="#ffe29a";ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
           }
@@ -175,13 +175,13 @@ export default function Overlay(){
             if(p.x>width+180){p.x=-220;p.y=random(0,height);}
             const radius=80+p.size*45;
             const gradient=ctx.createRadialGradient(p.x,p.y,2,p.x,p.y,radius);
-            gradient.addColorStop(0,"rgba(190,211,220,"+(p.alpha*.09)+")");
+            gradient.addColorStop(0,"rgba(190,211,220,"+(p.alpha*.09*settings.opacity/100*settings.brightness/100)+")");
             gradient.addColorStop(1,"rgba(190,211,220,0)");
             ctx.fillStyle=gradient;ctx.fillRect(p.x-radius,p.y-radius,radius*2,radius*2);
           }
         }
         if(scene==="storm"){
-          if(time>nextFlash){lightning=random(.12,.32);nextFlash=time+random(3800,8500);}
+          if(time>nextFlash){lightning=random(.12,.32)*(settings.opacity/100)*(settings.brightness/100);nextFlash=time+random(3800,8500);}
           if(lightning>0){ctx.fillStyle="rgba(210,226,255,"+lightning+")";ctx.fillRect(0,0,width,height);lightning*=.84;if(lightning<.015)lightning=0;}
         }
       }
