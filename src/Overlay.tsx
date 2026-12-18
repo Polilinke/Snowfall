@@ -63,6 +63,9 @@ export default function Overlay(){
     const draw=(time:number)=>{
       const dt=Math.min((time-last)/1000||0,.035);last=time;
       ctx.clearRect(0,0,width,height);
+      const dpr=Math.max(1,window.devicePixelRatio||1);
+      const screenOffsetX=(window.screenX||0)*dpr;
+      const screenOffsetY=(window.screenY||0)*dpr;
       if(settings.monitorEnabled?.[monitorIndex]===false){raf=requestAnimationFrame(draw);return;}
       if(scene==="snow"){
         const dpr=Math.max(1,window.devicePixelRatio||1);
@@ -75,8 +78,8 @@ export default function Overlay(){
           let segments:[number,number][]=[[x1,x2]];
           for(let j=0;j<i&&segments.length;j++){
             const above=visible[j];
-            if(above.top/dpr<=y&&above.bottom/dpr>y){
-              const coverL=above.left/dpr,coverR=above.right/dpr;
+            if((above.top-screenOffsetY)/dpr<=y&&(above.bottom-screenOffsetY)/dpr>y){
+              const coverL=(above.left-screenOffsetX)/dpr,coverR=(above.right-screenOffsetX)/dpr;
               const remaining:[number,number][]=[];
               for(const [a,b] of segments){
                 if(coverR<=a||coverL>=b){remaining.push([a,b]);continue;}
