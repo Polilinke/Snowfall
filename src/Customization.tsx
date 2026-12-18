@@ -6,7 +6,7 @@ type MonitorInfo={index:number;name:string;x:number;y:number;width:number;height
 type Preset={name:string;scene:string;intensity:number;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number};
 type CustomSettings={
  particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;
- melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;
+ melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;overlayFpsCap:number;
  customPresets:Preset[];interactiveObjects:boolean;launchAtStartup:boolean;autoWeather:boolean;weatherTransitions:boolean;monitorEnabled:Record<number,boolean>;monitorSettings:Record<number,{scene:string;intensity:number;particleColor:string;offsetX:number;offsetY:number}>;
  wallpaperRotation:boolean;wallpaperRotationHours:number;wallpaperIndex:number;seasonalCollection:string;weatherMatchedWallpaper:boolean;
  accentColor:string;compactMode:boolean;animatedAtmosphere:boolean;soundscape:string;soundVolume:number;soundscapeFollowsScene:boolean;
