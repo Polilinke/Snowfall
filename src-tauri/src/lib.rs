@@ -1,4 +1,100 @@
+use serde::Serialize;
 use tauri::{menu::{Menu,MenuItem},tray::TrayIconBuilder,webview::WebviewWindowBuilder,WebviewUrl,Emitter,Manager,WindowEvent};
+
+#[derive(Clone, Serialize)]
+struct DesktopWindow {
+    id: u64,
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+#[cfg(target_os = "windows")]
+fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
+    use std::mem::size_of;
+    use windows_sys::Win32::Foundation::{BOOL, LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute;
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
+        GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible,
+        GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    };
+
+    unsafe extern "system" fn collect(hwnd: windows_sys::Win32::Foundation::HWND, data: LPARAM) -> BOOL {
+        let output = &mut *(data as *mut Vec<DesktopWindow>);
+        if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+            return 1;
+        }
+
+        let mut process_id = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut process_id);
+        if process_id == GetCurrentProcessId() {
+            return 1;
+        }
+
+        let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        if style & WS_EX_TOOLWINDOW != 0 {
+            return 1;
+        }
+
+        let title_len = GetWindowTextLengthW(hwnd);
+        if title_len <= 0 {
+            return 1;
+        }
+        let mut title = vec![0u16; (title_len + 1) as usize];
+        let copied = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
+        if copied <= 0 {
+            return 1;
+        }
+
+        let mut rect: RECT = std::mem::zeroed();
+        if GetWindowRect(hwnd, &mut rect) == 0 {
+            return 1;
+        }
+
+        // Prefer DWM's visible frame bounds so invisible resize borders do not collect snow.
+        let mut visible_rect: RECT = std::mem::zeroed();
+        if DwmGetWindowAttribute(
+            hwnd,
+            9, // DWMWA_EXTENDED_FRAME_BOUNDS
+            &mut visible_rect as *mut RECT as *mut _,
+            size_of::<RECT>() as u32,
+        ) == 0 {
+            rect = visible_rect;
+        }
+
+        if rect.right - rect.left < 120 || rect.bottom - rect.top < 70 {
+            return 1;
+        }
+
+        output.push(DesktopWindow {
+            id: hwnd as usize as u64,
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+        });
+        1
+    }
+
+    let mut windows = Vec::new();
+    unsafe {
+        EnumWindows(Some(collect), &mut windows as *mut Vec<DesktopWindow> as LPARAM);
+    }
+    windows
+}
+
+#[cfg(not(target_os = "windows"))]
+fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
+    Vec::new()
+}
+
+#[tauri::command]
+fn get_visible_windows() -> Vec<DesktopWindow> {
+    enumerate_desktop_windows()
+}
 
 #[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
@@ -14,7 +110,7 @@ fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Strin
 #[cfg_attr(mobile,tauri::mobile_entry_point)]
 pub fn run(){
  tauri::Builder::default().plugin(tauri_plugin_opener::init())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows])
  .on_window_event(|window,event|{
    if window.label()=="main" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
