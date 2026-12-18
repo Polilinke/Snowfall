@@ -50,11 +50,11 @@ function Dashboard(){
   invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
   if(load().interactiveObjects)invoke("set_interactive_objects_enabled",{enabled:true}).catch(()=>{});
   let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
-  listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
+  listen("winterfall://toggle-pause",()=>{const current=load(),next={...current,active:!current.active};localStorage.setItem("winterfall-settings",JSON.stringify(next));setS(next);window.dispatchEvent(new Event("winterfall-settings-updated"));}).then(f=>offPause=f);
   listen("winterfall://shortcut-toggle-overlay",()=>setOverlayVisible(v=>{const next=!v;invoke("set_overlay_enabled",{enabled:next}).catch(()=>{});return next;})).then(f=>offOverlay=f);
   return()=>{offPause?.();offOverlay?.()};
  },[]);
- const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
+ const update=(p:Partial<Settings>)=>{const next={...load(),...p};localStorage.setItem("winterfall-settings",JSON.stringify(next));setS(next);window.dispatchEvent(new Event("winterfall-settings-updated"));};
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
  useEffect(()=>{
   const rotate=()=>{
