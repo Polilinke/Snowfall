@@ -63,3 +63,13 @@ Source files have been committed. Automated Windows CI is being used to check th
 - Window edges covered by higher-z-order windows are clipped so snow is not deliberately drawn across an obscured edge.
 - Accumulation follows a window when it moves or resizes, stops growing while the atmosphere is paused, persists through settings changes, and is discarded after a window closes.
 - This first implementation targets the primary display. Multi-monitor coordinate mapping, persistence across application restarts, and native Windows runtime validation remain outstanding.
+
+
+## Phase 5 — wallpaper and live weather
+
+- A dedicated Weather & Wallpaper dashboard section lets the user search for a city and view current conditions.
+- Open-Meteo geocoding and forecast endpoints provide city-based weather without an API key or device-location permission.
+- Optional Follow local weather mode maps current conditions to the closest existing Winterfall scene and refreshes the forecast every 30 minutes.
+- A local image picker applies a JPG, PNG or BMP image as the actual Windows desktop wallpaper through the native Windows API. The selected image is copied into Winterfall's app-data folder; it is not uploaded.
+- Weather requests send the selected city coordinates to Open-Meteo. No location is collected automatically.
+- Runtime verification on a Windows desktop is still required, including wallpaper application and weather-driven scene changes.
