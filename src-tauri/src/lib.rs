@@ -151,9 +151,14 @@ fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
 fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
-    let window=app.get_webview_window("overlay").ok_or_else(||"Desktop overlay is unavailable".to_string())?;
-    if enabled { window.show().map_err(|e|e.to_string())?; }
-    else { window.hide().map_err(|e|e.to_string())?; }
+    let overlays: Vec<_> = app.webview_windows().into_iter()
+        .filter(|(label, _)| label.starts_with("overlay-"))
+        .map(|(_, window)| window).collect();
+    if overlays.is_empty() { return Err("Desktop overlays are unavailable".into()); }
+    for window in overlays {
+        if enabled { window.show().map_err(|e| e.to_string())?; }
+        else { window.hide().map_err(|e| e.to_string())?; }
+    }
     Ok(())
 }
 
