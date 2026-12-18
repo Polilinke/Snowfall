@@ -1,6 +1,6 @@
 [package]
 name = "winterfall"
-version = "0.2.0"
+version = "0.3.0"
 description = "A living atmosphere for your Windows desktop"
 authors = ["Winterfall"]
 edition = "2021"
@@ -20,4 +20,4 @@ tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Power"] }
