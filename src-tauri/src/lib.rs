@@ -214,6 +214,7 @@ fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, Str
     manager.is_enabled().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
