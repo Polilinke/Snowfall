@@ -360,6 +360,64 @@ fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Resu
     Ok(())
 }
 
+
+#[tauri::command]
+fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let current: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("overlay-")).collect();
+    let show_overlays = current.iter().any(|(_, window)| window.is_visible().unwrap_or(false));
+    for (index, monitor) in monitors.iter().enumerate() {
+        let label = format!("overlay-{index}");
+        let position = monitor.position();
+        let size = monitor.size();
+        let scale = monitor.scale_factor();
+        if let Some(window) = app.get_webview_window(&label) {
+            window.set_position(tauri::LogicalPosition::new(position.x as f64 / scale, position.y as f64 / scale)).map_err(|e| e.to_string())?;
+            window.set_size(tauri::LogicalSize::new(size.width as f64 / scale, size.height as f64 / scale)).map_err(|e| e.to_string())?;
+        } else {
+            let overlay = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?overlay=1&monitor={index}").into()))
+                .title("Winterfall Atmosphere")
+                .position(position.x as f64 / scale, position.y as f64 / scale)
+                .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+                .transparent(true).no_redirection_bitmap(true).decorations(false).shadow(false)
+                .always_on_top(true).skip_taskbar(true).focused(false).visible(false).resizable(false)
+                .build().map_err(|e| e.to_string())?;
+            overlay.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+            if show_overlays { overlay.show().map_err(|e| e.to_string())?; }
+        }
+    }
+    for (label, window) in current {
+        if let Some(index) = label.strip_prefix("overlay-").and_then(|v| v.parse::<usize>().ok()) {
+            if index >= monitors.len() { let _ = window.close(); }
+        }
+    }
+    let object_windows: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("interactive-object-")).collect();
+    if !object_windows.is_empty() {
+        for (index, monitor) in monitors.iter().enumerate() {
+            let label = format!("interactive-object-{index}");
+            if app.get_webview_window(&label).is_none() {
+                let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+                let _ = WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html?object=1".into()))
+                    .title("Winterfall Frostlight")
+                    .position(position.x as f64 / scale + size.width as f64 / scale - 150.0, position.y as f64 / scale + 96.0)
+                    .inner_size(112.0, 112.0).transparent(true).decorations(false).shadow(false)
+                    .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false)
+                    .build().map_err(|e| e.to_string())?;
+            }
+        }
+        for (label, window) in object_windows {
+            if let Some(index) = label.strip_prefix("interactive-object-").and_then(|v| v.parse::<usize>().ok()) {
+                if index >= monitors.len() { let _ = window.close(); }
+            }
+        }
+    }
+    Ok(monitors.into_iter().enumerate().map(|(index, monitor)| {
+        let position = monitor.position(); let size = monitor.size();
+        MonitorInfo { index, name: monitor.name().cloned().unwrap_or_else(|| format!("Display {}", index + 1)),
+            x: position.x, y: position.y, width: size.width, height: size.height, scale_factor: monitor.scale_factor() }
+    }).collect())
+}
+
 #[tauri::command]
 fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
     use tauri_plugin_autostart::ManagerExt;
@@ -397,7 +455,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,set_startup_enabled,set_interactive_objects_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
