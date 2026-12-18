@@ -19,7 +19,18 @@ The repository contains the Phase 1 application source:
 - A dashboard action to show the overlay
 - Overlay reads the dashboard's saved settings and responds to changes
 
-The overlay currently renders snowfall only. Rain, storms, leaves, accumulation, window-aware behavior, multi-monitor tuning and audio remain future work.
+## Phase 3 — weather particle environments (initial implementation)
+
+The overlay now supports scene-driven canvas effects:
+- Snowfall with drifting flakes
+- Rain with angled streaks
+- Distant storm with rain and intermittent lightning flashes
+- Autumn leaves with rotation and breeze-like drift
+- Summer meadow fireflies with pulsing glow
+- Mountain mist with soft moving fog banks
+- Cherry blossom petals with a fluttering motion
+
+Particle density scales with the dashboard intensity and selected performance profile. These are first-pass visual simulations; natural wind fields, more realistic storm/cloud behaviour, window-aware accumulation, live weather, audio and multi-monitor refinement remain future work. Native Windows runtime behaviour still requires testing.
 
 ## Requirements
 
