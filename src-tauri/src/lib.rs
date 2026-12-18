@@ -173,6 +173,27 @@ fn import_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, S
     Ok(path.to_string_lossy().to_string())
 }
 
+
+#[tauri::command]
+fn import_audio(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
+    let (header, encoded) = data_url.split_once(',').ok_or("Invalid audio data")?;
+    let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported audio data")?;
+    let extension = match mime {
+        "audio/mpeg" => "mp3", "audio/wav" | "audio/x-wav" => "wav",
+        "audio/ogg" => "ogg", "audio/mp4" | "audio/aac" => "m4a",
+        "audio/flac" => "flac", "audio/webm" => "webm",
+        _ => return Err("Supported audio formats: MP3, WAV, OGG, M4A, FLAC and WebM".into())
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Could not decode audio")?;
+    if bytes.len() > 100 * 1024 * 1024 { return Err("Audio files must be smaller than 100 MB".into()); }
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?.join("audio");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis();
+    let path = directory.join(format!("winterfall-audio-{stamp}.{extension}"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 #[tauri::command]
 fn set_wallpaper_from_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("wallpapers").canonicalize().map_err(|e|e.to_string())?;
@@ -361,6 +382,29 @@ fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Resu
 }
 
 
+
+#[tauri::command]
+fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: bool) -> Result<(), String> {
+    if !["firefly", "lantern", "snowglobe", "moon"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
+    let prefix = format!("interactive-object-{variant}-");
+    let existing: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with(&prefix)).map(|(_, window)| window).collect();
+    if !enabled { for window in existing { window.close().map_err(|e| e.to_string())?; } return Ok(()); }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let label = format!("interactive-object-{variant}-{index}");
+        if app.get_webview_window(&label).is_some() { continue; }
+        let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+        let vertical_offset = match variant.as_str() { "firefly" => 230.0, "lantern" => 350.0, "snowglobe" => 470.0, _ => 590.0 };
+        WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?object=1&type={variant}").into()))
+            .title(format!("Winterfall {variant}"))
+            .position(position.x as f64 / scale + size.width as f64 / scale - 180.0, position.y as f64 / scale + vertical_offset)
+            .inner_size(112.0, 112.0).transparent(true).decorations(false).shadow(false)
+            .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false)
+            .build().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
@@ -406,7 +450,7 @@ fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, St
             }
         }
         for (label, window) in object_windows {
-            if let Some(index) = label.strip_prefix("interactive-object-").and_then(|v| v.parse::<usize>().ok()) {
+            if let Some(index) = label.strip_prefix("interactive-object-").and_then(|v| v.split("-").last()).and_then(|v| v.parse::<usize>().ok()) {
                 if index >= monitors.len() { let _ = window.close(); }
             }
         }
@@ -425,6 +469,85 @@ fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, Str
     if enabled { manager.enable().map_err(|e| e.to_string())?; }
     else { manager.disable().map_err(|e| e.to_string())?; }
     manager.is_enabled().map_err(|e| e.to_string())
+}
+
+
+#[derive(Serialize)]
+struct PowerStatus { on_battery: bool, percent: u8 }
+#[tauri::command]
+fn get_power_status() -> Result<PowerStatus, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        let ok = unsafe { GetSystemPowerStatus(&mut status) };
+        if ok == 0 { return Err("Windows power status is unavailable".into()); }
+        Ok(PowerStatus { on_battery: status.ACLineStatus == 0, percent: status.BatteryLifePercent })
+    }
+    #[cfg(not(target_os = "windows"))]
+    { Err("Battery status is supported on Windows only".into()) }
+}
+
+
+#[derive(Serialize)]
+struct SystemMetrics { cpu_percent: f64, memory_percent: u32, memory_used_mb: u64, memory_total_mb: u64 }
+#[cfg(target_os = "windows")]
+static LAST_CPU_TIMES: std::sync::OnceLock<std::sync::Mutex<Option<(u64,u64,u64)>>> = std::sync::OnceLock::new();
+#[tauri::command]
+fn get_system_metrics() -> Result<SystemMetrics, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        use windows_sys::Win32::System::Threading::GetSystemTimes;
+        let mut memory: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        memory.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if unsafe { GlobalMemoryStatusEx(&mut memory) } == 0 { return Err("Windows memory metrics unavailable".into()); }
+        let mut idle: FILETIME = unsafe { std::mem::zeroed() };
+        let mut kernel: FILETIME = unsafe { std::mem::zeroed() };
+        let mut user: FILETIME = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 { return Err("Windows CPU metrics unavailable".into()); }
+        let ticks = |t: FILETIME| ((t.dwHighDateTime as u64) << 32) | t.dwLowDateTime as u64;
+        let current = (ticks(idle), ticks(kernel), ticks(user));
+        let store = LAST_CPU_TIMES.get_or_init(|| std::sync::Mutex::new(None));
+        let mut previous = store.lock().map_err(|e| e.to_string())?;
+        let cpu = if let Some(old) = *previous {
+            let idle_delta = current.0.saturating_sub(old.0);
+            let total_delta = current.1.saturating_sub(old.1) + current.2.saturating_sub(old.2);
+            if total_delta > 0 { ((total_delta.saturating_sub(idle_delta)) as f64 / total_delta as f64 * 100.0).clamp(0.0,100.0) } else { 0.0 }
+        } else { 0.0 };
+        *previous = Some(current);
+        let total = memory.ullTotalPhys / 1024 / 1024;
+        let available = memory.ullAvailPhys / 1024 / 1024;
+        Ok(SystemMetrics { cpu_percent: cpu, memory_percent: memory.dwMemoryLoad, memory_used_mb: total.saturating_sub(available), memory_total_mb: total })
+    }
+    #[cfg(not(target_os = "windows"))]
+    { Err("System metrics are supported on Windows only".into()) }
+}
+
+
+#[tauri::command]
+fn ensure_feature_center(app: tauri::AppHandle) -> Result<(), String> {
+    if app.get_webview_window("features").is_some() { return Ok(()); }
+    WebviewWindowBuilder::new(&app, "features", WebviewUrl::App("index.html?features=1".into()))
+        .title("Winterfall — Features & Automation")
+        .inner_size(1050.0, 820.0).min_inner_size(760.0, 640.0).center()
+        .resizable(true).visible(false).build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_feature_center(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("features") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, "features", WebviewUrl::App("index.html?features=1".into()))
+        .title("Winterfall — Features & Automation")
+        .inner_size(1050.0, 820.0).min_inner_size(760.0, 640.0).center().resizable(true)
+        .build().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -455,9 +578,9 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,ensure_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
-   if window.label()=="main" || window.label()=="customization" {
+   if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
    }
  })
