@@ -51,7 +51,7 @@ export default function Overlay(){
       const dt=Math.min((time-last)/1000||0,.035);last=time;
       ctx.clearRect(0,0,width,height);
       if(settings.active&&settings.intensity>0){
-        if(scene==="snow"||scene==="storm"){
+        if(scene==="snow"){
           for(const p of particles){
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
             if(p.y>height+12)reset(p);
