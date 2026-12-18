@@ -36,7 +36,8 @@ function Dashboard(){
  const [tab,setTab]=useState("Overview"),[s,setS]=useState<Settings>(load),[ready,setReady]=useState(false),[overlayVisible,setOverlayVisible]=useState(false);
  const [cityDraft,setCityDraft]=useState(s.city),[weather,setWeather]=useState<WeatherNow|null>(null),[weatherStatus,setWeatherStatus]=useState("Add a city to connect local weather.");
  const [wallpaperStatus,setWallpaperStatus]=useState(""),fileRef=useRef<HTMLInputElement>(null);
- useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);\n useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
+ useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
+ useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
  useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);
  const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
