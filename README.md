@@ -97,7 +97,7 @@ The expanded feature branch is under active development. Native behaviour and in
 ## Extended desktop customisation
 
 The customisation studio now supports:
-- Importing personal JPG, PNG, BMP and GIF wallpaper collections into Winterfall's app-data folder.
+- Importing personal JPG, PNG and BMP wallpaper collections into Winterfall's app-data folder; GIF is supported by the animated wallpaper engine.
 - Assigning imported still wallpapers to weather categories (clear, cloudy, rain, storm or snow), so weather automation can select a matching image.
 - Wallpaper rotation across imported images, with the built-in seasonal designs retained as a fallback.
 - A native Windows animated wallpaper layer for looping MP4, WebM and GIF media. The layer is hosted behind desktop icons using the Windows desktop WorkerW host and is recreated for connected displays.
