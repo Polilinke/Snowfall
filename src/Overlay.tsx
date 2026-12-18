@@ -41,7 +41,8 @@ export default function Overlay(){
     if(settings.weatherTransitions){const mode=settings.wallpaperTransition||"fade";canvas.style.transition=mode==="none"?"none":"opacity 850ms ease, filter 850ms ease, transform 850ms ease";canvas.style.opacity="0";canvas.style.filter=mode==="dissolve"?"blur(14px)":"none";canvas.style.transform=mode==="zoom"?"scale(1.035)":mode==="drift"?"translateY(8px)":"none";requestAnimationFrame(()=>{canvas.style.opacity="1";canvas.style.filter="blur(0)";canvas.style.transform="none";});}else{canvas.style.transition="none";canvas.style.opacity="1";canvas.style.filter="none";canvas.style.transform="none";}
     let particles:Particle[]=[];
     const quality=settings.performance==="Battery saver"?0.38:settings.performance==="High quality"?1.15:0.72;
-    const profileFps=settings.performance==="Battery saver"?24:settings.performance==="High quality"?60:40;\n    const frameInterval=1000/Math.min(profileFps,Math.max(15,Math.min(60,settings.overlayFpsCap||40)));
+    const profileFps=settings.performance==="Battery saver"?24:settings.performance==="High quality"?60:40;
+    const frameInterval=1000/Math.min(profileFps,Math.max(15,Math.min(60,settings.overlayFpsCap||40)));
     const monitorConfig=settings.monitorSettings?.[monitorIndex];
     const intensity=monitorConfig?.intensity??settings.intensity;
     const count=Math.min(320,Math.max(0,Math.round(intensity*quality*(settings.particleDensity/100))));
