@@ -30,7 +30,7 @@ The overlay now supports scene-driven canvas effects:
 - Mountain mist with soft moving fog banks
 - Cherry blossom petals with a fluttering motion
 
-Particle density scales with the dashboard intensity and selected performance profile. These are first-pass visual simulations; natural wind fields, more realistic storm/cloud behaviour, window-aware accumulation, live weather, audio and multi-monitor refinement remain future work. Native Windows runtime behaviour still requires testing.
+Particle density scales with the dashboard intensity and selected performance profile. These are first-pass visual simulations; natural wind fields, more realistic storm/cloud behaviour, live weather, audio and multi-monitor refinement remain future work. Native Windows runtime behaviour still requires testing.
 
 ## Requirements
 
@@ -53,3 +53,13 @@ Run `npm run tauri build`. Installer artifacts should be generated under `src-ta
 ## Current verification status
 
 Source files have been committed. Native Windows compilation, tray behavior, and installer generation have **not yet been tested** on the target laptop. Phase 2 will introduce the transparent desktop overlay and particle renderer.
+
+
+## Phase 4 — window-aware snow accumulation (initial implementation)
+
+- The Rust desktop service enumerates visible, non-minimised top-level Windows application windows.
+- Window bounds use the Desktop Window Manager's visible frame rectangle where available, avoiding invisible resize borders.
+- The overlay polls window positions and draws a gradually growing snow cap along visible top edges when the snowfall environment is active.
+- Window edges covered by higher-z-order windows are clipped so snow is not deliberately drawn across an obscured edge.
+- Accumulation follows a window when it moves or resizes, stops growing while the atmosphere is paused, and is discarded after a window closes.
+- This first implementation targets the primary display. Multi-monitor coordinate mapping, persistence across application restarts, and native Windows runtime validation remain outstanding.
