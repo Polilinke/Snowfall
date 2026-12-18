@@ -74,7 +74,13 @@ export default function Overlay(){
             const above=visible[j];
             if(above.top/dpr<=y&&above.bottom/dpr>y){
               const coverL=above.left/dpr,coverR=above.right/dpr;
-              segments=segments.flatMap(([a,b])=>coverR<=a||coverL>=b?[[a,b]]:[[a,Math.max(a,coverL)],[Math.min(b,coverR),b]].filter(([l,r])=>r-l>3));
+              const remaining:[number,number][]=[];
+              for(const [a,b] of segments){
+                if(coverR<=a||coverL>=b){remaining.push([a,b]);continue;}
+                if(coverL-a>3)remaining.push([a,Math.min(b,coverL)]);
+                if(b-coverR>3)remaining.push([Math.max(a,coverR),b]);
+              }
+              segments=remaining;
             }
           }
           let pile=snowDepth.get(win.id)||{depth:0,seen:time};
