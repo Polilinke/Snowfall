@@ -11,6 +11,16 @@ The repository contains the Phase 1 application source:
 - Tauri 2 native shell with a Windows system-tray menu and close-to-tray behavior
 - Windows MSI and NSIS bundle configuration
 
+## Phase 2 — desktop overlay (initial implementation)
+
+- A second transparent, borderless, full-screen Tauri window, initially hidden
+- Click-through behavior so normal desktop interaction can continue
+- Canvas-based snowfall with intensity and performance-profile scaling
+- A dashboard action to show the overlay
+- Overlay reads the dashboard's saved settings and responds to changes
+
+The overlay currently renders snowfall only. Rain, storms, leaves, accumulation, window-aware behavior, multi-monitor tuning and audio remain future work.
+
 ## Requirements
 
 - Windows 10 or 11, 64-bit
