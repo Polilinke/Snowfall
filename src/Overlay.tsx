@@ -85,7 +85,8 @@ export default function Overlay(){
           }
           let pile=snowDepthRef.current.get(win.id)||{depth:0,seen:time};
           pile.seen=time;
-          if(settings.active&&settings.intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(settings.intensity/58));\n          else if(settings.melting&&pile.depth>0)pile.depth=Math.max(0,pile.depth-dt*.22);
+          if(settings.active&&settings.intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(settings.intensity/58));
+          else if(settings.melting&&pile.depth>0)pile.depth=Math.max(0,pile.depth-dt*.22);
           snowDepthRef.current.set(win.id,pile);
           if(pile.depth>0.15){
             for(const [a,b] of segments){
