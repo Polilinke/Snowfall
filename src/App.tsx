@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {Activity,AudioLines,Cloud,CloudRain,CloudSun,Flower2,Gauge,Leaf,Pause,Play,Settings2,Snowflake,Sun,Wind,MapPin,Image as ImageIcon,RefreshCw} from "lucide-react";
 import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
-import Overlay from "./Overlay";
+import Overlay from "./Overlay";\nimport Customization from "./Customization";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
@@ -35,7 +35,7 @@ function Dashboard(){
  const [tab,setTab]=useState("Overview"),[s,setS]=useState<Settings>(load),[ready,setReady]=useState(false),[overlayVisible,setOverlayVisible]=useState(false);
  const [cityDraft,setCityDraft]=useState(s.city),[weather,setWeather]=useState<WeatherNow|null>(null),[weatherStatus,setWeatherStatus]=useState("Add a city to connect local weather.");
  const [wallpaperStatus,setWallpaperStatus]=useState(""),fileRef=useRef<HTMLInputElement>(null);
- useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
+ useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);\n useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
  useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);
  const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
@@ -78,7 +78,7 @@ function Dashboard(){
   {["Overview","Environments","Effects","Weather & Wallpaper","Soundscape","Settings"].map((n,i)=>{const I=[CloudSun,Snowflake,Activity,MapPin,AudioLines,Settings2][i];return <button className={tab===n?"nav active":"nav"} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>})}
   <div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 05 · 0.5.0</small></div>
  </aside><main className="main"><header><span>WINTERFALL <i>/</i> {tab.toUpperCase()}</span><div className="live"><span className="status-dot"/>{s.active?"ATMOSPHERE ACTIVE":"ATMOSPHERE PAUSED"}</div></header><section className="page">
-  <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
+  <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("open_customization_window")}>Customise desktop ↗</button><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
   {tab==="Overview"||tab==="Environments"?<><div className="hero"><div className="moon"/><div className="mountain m1"/><div className="mountain m2"/><div className="pine p1"/><div className="pine p2"/><div className="cabin"><div/><i/><i/></div><div className="ground"/><div className="hero-copy"><label><Snowflake size={13}/> CURRENT ENVIRONMENT</label><h2>{current.name}</h2><p>{current.desc}</p><button className="primary" onClick={()=>update({active:!s.active})}>{s.active?<Pause size={15}/>:<Play size={15}/>} {s.active?"Pause atmosphere":"Resume atmosphere"}</button></div><div className="hero-tag">✦ &nbsp; LIVE SCENE</div></div>
    <div className="section-head"><div><label>DISCOVER</label><h2>Choose your environment</h2></div><span>07 SCENES</span></div>
    <div className="scene-grid">{scenes.map(x=>{const I=x.icon;return <button key={x.id} className={"scene "+(s.scene===x.id?"chosen":"")} onClick={()=>update({scene:x.id})}><div className={"scene-art art-"+x.id}><small>{x.tag}</small><I size={36}/></div><div className="scene-info"><div><b>{x.name}</b><small>{x.desc}</small></div><span>{s.scene===x.id?"✓":"＋"}</span></div></button>})}</div></>:null}
@@ -97,4 +97,4 @@ function Dashboard(){
   </div>:null}
  </section></main></div>;
 }
-export default function App(){return new URLSearchParams(window.location.search).get("overlay")==="1"?<Overlay/>:<Dashboard/>;}
+export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:<Dashboard/>;}
