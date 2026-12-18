@@ -177,6 +177,43 @@ fn open_customization_window(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+
+#[derive(Clone, Serialize)]
+struct MonitorInfo {
+    index: usize,
+    name: String,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+}
+
+#[tauri::command]
+fn get_monitors(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    Ok(monitors.into_iter().enumerate().map(|(index, monitor)| {
+        let position = monitor.position();
+        let size = monitor.size();
+        MonitorInfo {
+            index,
+            name: monitor.name().cloned().unwrap_or_else(|| format!("Display {}", index + 1)),
+            x: position.x, y: position.y,
+            width: size.width, height: size.height,
+            scale_factor: monitor.scale_factor(),
+        }
+    }).collect())
+}
+
+#[tauri::command]
+fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let manager = app.autolaunch();
+    if enabled { manager.enable().map_err(|e| e.to_string())?; }
+    else { manager.disable().map_err(|e| e.to_string())?; }
+    manager.is_enabled().map_err(|e| e.to_string())
+}
+
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
