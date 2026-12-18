@@ -449,6 +449,37 @@ fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, Str
     manager.is_enabled().map_err(|e| e.to_string())
 }
 
+
+#[derive(Serialize)]
+struct PowerStatus { on_battery: bool, percent: u8 }
+#[tauri::command]
+fn get_power_status() -> Result<PowerStatus, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        let ok = unsafe { GetSystemPowerStatus(&mut status) };
+        if ok == 0 { return Err("Windows power status is unavailable".into()); }
+        Ok(PowerStatus { on_battery: status.ACLineStatus == 0, percent: status.BatteryLifePercent })
+    }
+    #[cfg(not(target_os = "windows"))]
+    { Err("Battery status is supported on Windows only".into()) }
+}
+
+#[tauri::command]
+fn open_feature_center(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("features") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, "features", WebviewUrl::App("index.html?features=1".into()))
+        .title("Winterfall — Features & Automation")
+        .inner_size(1050.0, 820.0).min_inner_size(760.0, 640.0).center().resizable(true)
+        .build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
