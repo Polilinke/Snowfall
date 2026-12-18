@@ -488,6 +488,43 @@ fn get_power_status() -> Result<PowerStatus, String> {
     { Err("Battery status is supported on Windows only".into()) }
 }
 
+
+#[derive(Serialize)]
+struct SystemMetrics { cpu_percent: f64, memory_percent: u32, memory_used_mb: u64, memory_total_mb: u64 }
+#[cfg(target_os = "windows")]
+static LAST_CPU_TIMES: std::sync::OnceLock<std::sync::Mutex<Option<(u64,u64,u64)>>> = std::sync::OnceLock::new();
+#[tauri::command]
+fn get_system_metrics() -> Result<SystemMetrics, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        use windows_sys::Win32::System::Threading::GetSystemTimes;
+        let mut memory: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        memory.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if unsafe { GlobalMemoryStatusEx(&mut memory) } == 0 { return Err("Windows memory metrics unavailable".into()); }
+        let mut idle: FILETIME = unsafe { std::mem::zeroed() };
+        let mut kernel: FILETIME = unsafe { std::mem::zeroed() };
+        let mut user: FILETIME = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 { return Err("Windows CPU metrics unavailable".into()); }
+        let ticks = |t: FILETIME| ((t.dwHighDateTime as u64) << 32) | t.dwLowDateTime as u64;
+        let current = (ticks(idle), ticks(kernel), ticks(user));
+        let store = LAST_CPU_TIMES.get_or_init(|| std::sync::Mutex::new(None));
+        let mut previous = store.lock().map_err(|e| e.to_string())?;
+        let cpu = if let Some(old) = *previous {
+            let idle_delta = current.0.saturating_sub(old.0);
+            let total_delta = current.1.saturating_sub(old.1) + current.2.saturating_sub(old.2);
+            if total_delta > 0 { ((total_delta.saturating_sub(idle_delta)) as f64 / total_delta as f64 * 100.0).clamp(0.0,100.0) } else { 0.0 }
+        } else { 0.0 };
+        *previous = Some(current);
+        let total = memory.ullTotalPhys / 1024 / 1024;
+        let available = memory.ullAvailPhys / 1024 / 1024;
+        Ok(SystemMetrics { cpu_percent: cpu, memory_percent: memory.dwMemoryLoad, memory_used_mb: total.saturating_sub(available), memory_total_mb: total })
+    }
+    #[cfg(not(target_os = "windows"))]
+    { Err("System metrics are supported on Windows only".into()) }
+}
+
 #[tauri::command]
 fn open_feature_center(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("features") {
@@ -530,7 +567,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
