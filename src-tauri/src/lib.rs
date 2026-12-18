@@ -179,7 +179,9 @@ fn set_wallpaper_from_path(app: tauri::AppHandle, path: String) -> Result<(), St
     let file=std::path::PathBuf::from(path).canonicalize().map_err(|e|e.to_string())?;
     if !file.starts_with(&root){return Err("Wallpaper must be inside Winterfall's imported collection".into());}
     #[cfg(target_os = "windows")]
-    { use std::os::windows::ffi::OsStrExt; use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW,SPI_SETDESKWALLPAPER,SPIF_SENDCHANGE,SPIF_UPDATEINIFILE};
+    { use std::os::windows::ffi::{OsStrExt,OsStringExt}; use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW,SPI_GETDESKWALLPAPER,SPI_SETDESKWALLPAPER,SPIF_SENDCHANGE,SPIF_UPDATEINIFILE};
+      let record=app.path().app_data_dir().map_err(|e|e.to_string())?.join("winterfall-original-wallpaper.txt");
+      if !record.exists(){let mut buffer=vec![0u16;32768];let ok=unsafe{SystemParametersInfoW(SPI_GETDESKWALLPAPER,buffer.len() as u32,buffer.as_mut_ptr() as *mut _,0)};if ok!=0{let end=buffer.iter().position(|v|*v==0).unwrap_or(buffer.len());let current=std::ffi::OsString::from_wide(&buffer[..end]);let _=std::fs::write(&record,std::path::PathBuf::from(current).to_string_lossy().as_bytes());}}
       let wide:Vec<u16>=file.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
       let result=unsafe{SystemParametersInfoW(SPI_SETDESKWALLPAPER,0,wide.as_ptr() as *mut _,SPIF_UPDATEINIFILE|SPIF_SENDCHANGE)};
       if result==0{return Err("Windows could not apply this wallpaper".into());} Ok(()) }
