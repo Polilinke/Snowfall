@@ -25,6 +25,7 @@ pub fn run(){
    .title("Winterfall Atmosphere")
    .fullscreen(true)
    .transparent(true)
+   .no_redirection_bitmap(true)
    .decorations(false)
    .shadow(false)
    .always_on_top(true)
