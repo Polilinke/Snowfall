@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 
-type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;animatedAtmosphere:boolean};
-const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},animatedAtmosphere:true};
+type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;animatedAtmosphere:boolean;weatherTransitions:boolean};
+const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},animatedAtmosphere:true,weatherTransitions:true};
 function readSettings():Settings{
   try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")};}
   catch{return defaults;}
@@ -38,6 +38,7 @@ export default function Overlay(){
     const ctx=canvas.getContext("2d",{alpha:true});
     if(!ctx)return;
     let width=0,height=0,raf=0,last=0,lightning=0,nextFlash=0;
+    if(settings.weatherTransitions){canvas.style.transition="opacity 650ms ease";canvas.style.opacity="0";requestAnimationFrame(()=>{canvas.style.opacity="1"});}else{canvas.style.transition="none";canvas.style.opacity="1";}
     let particles:Particle[]=[];
     const quality=settings.performance==="Battery saver"?0.42:settings.performance==="High quality"?1.25:0.78;
     const count=Math.max(0,Math.round(settings.intensity*quality*(settings.particleDensity/100)));
