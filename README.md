@@ -105,3 +105,17 @@ The customisation studio now supports:
 - Per-monitor enablement, scene, intensity, particle colour and effect offsets.
 
 Imported media is stored locally under Winterfall's application data directory. Animated wallpaper uses the Windows desktop host and may require runtime validation across different Windows 11 builds and display arrangements. The CI build checks compile-time compatibility; it does not replace on-device testing.
+
+
+## Phase 6 — continuous soundscapes
+
+The soundscape studio now provides:
+- Four locally generated ambience profiles: winter wind, rain, quiet forest and summer night.
+- Layered filtered-noise and low-frequency tonal ambience, generated locally without downloaded audio assets or an API.
+- Smooth profile crossfades when the selected soundscape changes.
+- Optional automatic profile matching for the current desktop scene (snow, rain/storm, mist and meadow), with manual selection available.
+- Master volume with a gradual level ramp, plus playback pause, resume and fade-out stop.
+- Atmosphere pause/resume also pauses and resumes active sound playback.
+- Playback continues while the Customisation window is hidden; the native close action hides that window instead of destroying its WebView and audio context.
+
+Audio playback is started by the user from the Soundscape Studio. It runs in the Winterfall process while the app is running; exiting Winterfall ends playback. Native Windows runtime behaviour, audio quality and hidden-window playback still need verification on the target laptop.
