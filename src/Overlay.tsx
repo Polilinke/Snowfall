@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {invoke} from "@tauri-apps/api/core";
 
 type Settings={active:boolean;scene:string;intensity:number;performance:string};
 const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced"};
@@ -7,10 +8,19 @@ function readSettings():Settings{
   catch{return defaults;}
 }
 type Particle={x:number;y:number;size:number;speed:number;drift:number;alpha:number;phase:number;rotation:number;spin:number;length:number};
+type DesktopWindow={id:number;left:number;top:number;right:number;bottom:number};
 
 export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [settings,setSettings]=useState(readSettings);
+  const windowsRef=useRef<DesktopWindow[]>([]);
+  useEffect(()=>{
+    let alive=true;
+    const refresh=()=>invoke<DesktopWindow[]>("get_visible_windows").then(items=>{if(alive)windowsRef.current=items}).catch(()=>{});
+    refresh();
+    const timer=window.setInterval(refresh,900);
+    return ()=>{alive=false;window.clearInterval(timer)};
+  },[]);
   useEffect(()=>{
     document.documentElement.classList.add("winterfall-overlay-mode");
     const sync=()=>setSettings(readSettings());
@@ -27,6 +37,7 @@ export default function Overlay(){
     if(!ctx)return;
     let width=0,height=0,raf=0,last=0,lightning=0,nextFlash=0;
     let particles:Particle[]=[];
+    const snowDepth=new Map<number,{depth:number;seen:number}>();
     const quality=settings.performance==="Battery saver"?0.42:settings.performance==="High quality"?1.25:0.78;
     const count=Math.max(0,Math.round(settings.intensity*quality));
     const scene=settings.scene;
@@ -50,6 +61,47 @@ export default function Overlay(){
     const draw=(time:number)=>{
       const dt=Math.min((time-last)/1000||0,.035);last=time;
       ctx.clearRect(0,0,width,height);
+      if(scene==="snow"){
+        const dpr=Math.max(1,window.devicePixelRatio||1);
+        const visible=windowsRef.current;
+        const liveIds=new Set<number>();
+        for(let i=0;i<visible.length;i++){
+          const win=visible[i];liveIds.add(win.id);
+          const x1=win.left/dpr,x2=win.right/dpr,y=win.top/dpr;
+          if(x2<=0||x1>=width||y<0||y>=height)continue;
+          let segments:[number,number][]=[[x1,x2]];
+          for(let j=0;j<i&&segments.length;j++){
+            const above=visible[j];
+            if(above.top/dpr<=y&&above.bottom/dpr>y){
+              const coverL=above.left/dpr,coverR=above.right/dpr;
+              segments=segments.flatMap(([a,b])=>coverR<=a||coverL>=b?[[a,b]]:[[a,Math.max(a,coverL)],[Math.min(b,coverR),b]].filter(([l,r])=>r-l>3));
+            }
+          }
+          let pile=snowDepth.get(win.id)||{depth:0,seen:time};
+          pile.seen=time;
+          if(settings.active&&settings.intensity>0)pile.depth=Math.min(13,pile.depth+dt*.32*(settings.intensity/58));
+          snowDepth.set(win.id,pile);
+          if(pile.depth>0.15){
+            for(const [a,b] of segments){
+              const left=Math.max(0,a),right=Math.min(width,b);
+              if(right-left<4)continue;
+              const depth=pile.depth;
+              ctx.beginPath();ctx.moveTo(left,y+1);
+              const steps=Math.max(2,Math.ceil((right-left)/42));
+              for(let k=0;k<=steps;k++){
+                const x=left+(right-left)*k/steps;
+                const mound=Math.sin((x-left)*.075+win.id%17)*.22+.72+Math.sin((x-left)*.021+win.id%11)*.18;
+                ctx.lineTo(x,y-depth*Math.max(.15,mound));
+              }
+              ctx.lineTo(right,y+1);ctx.closePath();
+              ctx.fillStyle="rgba(224,240,248,.88)";ctx.fill();
+              ctx.beginPath();ctx.moveTo(left,y-depth*.35);ctx.lineTo(right,y-depth*.35);
+              ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=1;ctx.stroke();
+            }
+          }
+        }
+        for(const [id,pile] of snowDepth)if(!liveIds.has(id)&&time-pile.seen>5000)snowDepth.delete(id);
+      }
       if(settings.active&&settings.intensity>0){
         if(scene==="snow"){
           for(const p of particles){
