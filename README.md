@@ -19,7 +19,7 @@ The repository contains the Phase 1 application source:
 - A dashboard action to show the overlay
 - Overlay reads the dashboard's saved settings and responds to changes
 
-## Phase 3 — weather particle environments (initial implementation)
+## Phase 3 — weather particle environments
 
 The overlay now supports scene-driven canvas effects:
 - Snowfall with drifting flakes
@@ -30,7 +30,7 @@ The overlay now supports scene-driven canvas effects:
 - Mountain mist with soft moving fog banks
 - Cherry blossom petals with a fluttering motion
 
-Particle density scales with the dashboard intensity and selected performance profile. These are first-pass visual simulations; natural wind fields, more realistic storm/cloud behaviour, live weather, audio and multi-monitor refinement remain future work. Native Windows runtime behaviour still requires testing.
+Particle density scales with the dashboard intensity and selected performance profile. The seven environment renderers are implemented. Live weather integration, audio and multi-monitor refinement belong to later roadmap phases. Native Windows runtime behaviour still requires testing.
 
 ## Requirements
 
@@ -52,14 +52,14 @@ Run `npm run tauri build`. Installer artifacts should be generated under `src-ta
 
 ## Current verification status
 
-Source files have been committed. Automated Windows CI is being used to check the frontend and native Tauri code. Runtime behaviour, tray interaction, and installer generation still need testing on the target laptop. Phase 2 introduced the transparent desktop overlay and particle renderer. Phase 4 adds the first window-aware accumulation pass.
+Source files have been committed. Automated Windows CI is being used to check the frontend and native Tauri code. Runtime behaviour, tray interaction, and installer generation still need testing on the target laptop. Phase 2 introduced the transparent desktop overlay and particle renderer. Phase 3 provides the seven weather and seasonal particle environments. Phase 4 adds window-aware snow accumulation. The Windows CI pipeline checks both the frontend build and native Tauri compilation; end-to-end interaction still needs to be exercised on a Windows desktop.
 
 
-## Phase 4 — window-aware snow accumulation (initial implementation)
+## Phase 4 — window-aware snow accumulation
 
 - The Rust desktop service enumerates visible, non-minimised top-level Windows application windows.
 - Window bounds use the Desktop Window Manager's visible frame rectangle where available, avoiding invisible resize borders.
 - The overlay polls window positions and draws a gradually growing snow cap along visible top edges when the snowfall environment is active.
 - Window edges covered by higher-z-order windows are clipped so snow is not deliberately drawn across an obscured edge.
-- Accumulation follows a window when it moves or resizes, stops growing while the atmosphere is paused, and is discarded after a window closes.
+- Accumulation follows a window when it moves or resizes, stops growing while the atmosphere is paused, persists through settings changes, and is discarded after a window closes.
 - This first implementation targets the primary display. Multi-monitor coordinate mapping, persistence across application restarts, and native Windows runtime validation remain outstanding.
