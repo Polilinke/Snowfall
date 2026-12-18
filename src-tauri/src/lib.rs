@@ -525,6 +525,17 @@ fn get_system_metrics() -> Result<SystemMetrics, String> {
     { Err("System metrics are supported on Windows only".into()) }
 }
 
+
+#[tauri::command]
+fn ensure_feature_center(app: tauri::AppHandle) -> Result<(), String> {
+    if app.get_webview_window("features").is_some() { return Ok(()); }
+    WebviewWindowBuilder::new(&app, "features", WebviewUrl::App("index.html?features=1".into()))
+        .title("Winterfall — Features & Automation")
+        .inner_size(1050.0, 820.0).min_inner_size(760.0, 640.0).center()
+        .resizable(true).visible(false).build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn open_feature_center(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("features") {
@@ -567,7 +578,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,ensure_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
