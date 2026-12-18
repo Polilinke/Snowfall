@@ -99,15 +99,14 @@ fn get_visible_windows() -> Vec<DesktopWindow> {
 
 
 #[tauri::command]
-fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String, file_name: String) -> Result<String, String> {
+fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
     let (header, encoded) = data_url.split_once(',').ok_or("Invalid image data")?;
     let mime = header.strip_prefix("data:").and_then(|value| value.strip_suffix(";base64")).ok_or("Unsupported image data")?;
     let extension = match mime {
         "image/jpeg" => "jpg",
         "image/png" => "png",
         "image/bmp" => "bmp",
-        "image/webp" => "webp",
-        _ => return Err("Choose a JPG, PNG, BMP or WebP image".into()),
+        _ => return Err("Choose a JPG, PNG or BMP image".into()),
     };
     let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Could not read image data")?;
     if bytes.len() > 20 * 1024 * 1024 { return Err("Please choose an image smaller than 20 MB".into()); }
