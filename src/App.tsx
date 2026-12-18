@@ -45,6 +45,7 @@ function Dashboard(){
   const applyAppearance=()=>{try{const prefs=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");document.documentElement.style.setProperty("--winterfall-accent",prefs.accentColor||"#9ac9e8");document.body.classList.toggle("winterfall-compact",!!prefs.compactMode);}catch{}};
   applyAppearance();window.addEventListener("storage",applyAppearance);return()=>window.removeEventListener("storage",applyAppearance);
  },[]);
+ useEffect(()=>{const refresh=()=>invoke("refresh_display_windows").catch(()=>{});refresh();const timer=window.setInterval(refresh,10000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
   invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
   if(load().interactiveObjects)invoke("set_interactive_objects_enabled",{enabled:true}).catch(()=>{});
