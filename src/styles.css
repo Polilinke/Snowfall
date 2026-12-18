@@ -58,3 +58,7 @@
 .custom-control input[type=range]{accent-color:var(--winterfall-accent,#9ac9e8)}
 .custom-section-title{color:var(--winterfall-accent,#a8cde5)}
 @media(max-width:760px){.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.custom-content{padding:24px 16px}.custom-control input[type=range]{width:130px}}
+
+.nav.active{color:var(--winterfall-accent,#d8edfc);border-left:2px solid var(--winterfall-accent,#8ebbdc)}
+.primary{border-color:var(--winterfall-accent,#8ebbdc)}
+.winterfall-compact .nav{padding-top:9px;padding-bottom:9px}.winterfall-compact .sidebar{padding-top:20px;padding-bottom:20px}
