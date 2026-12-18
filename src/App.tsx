@@ -1,13 +1,100 @@
-import {useEffect,useState} from "react";
-import {Activity,AudioLines,Cloud,CloudRain,CloudSnow,CloudSun,Flame,Flower2,Gauge,Leaf,Music2,Pause,Play,Settings2,Snowflake,Sun,Volume2,Wind} from "lucide-react";
+import {useEffect,useRef,useState} from "react";
+import {Activity,AudioLines,Cloud,CloudRain,CloudSun,Flower2,Gauge,Leaf,Pause,Play,Settings2,Snowflake,Sun,Wind,MapPin,Image as ImageIcon,RefreshCw} from "lucide-react";
 import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
-const scenes:Scene[]=[{id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},{id:"rain",name:"Rainy evening",desc:"Gentle rain and a muted atmosphere",tag:"RAIN",icon:CloudRain},{id:"storm",name:"Distant storm",desc:"Rolling clouds and distant lightning",tag:"WEATHER",icon:Cloud},{id:"autumn",name:"Autumn drift",desc:"Slowly falling amber leaves",tag:"SEASONAL",icon:Leaf},{id:"meadow",name:"Summer meadow",desc:"Warm air and fireflies",tag:"SUMMER",icon:Sun},{id:"mist",name:"Mountain mist",desc:"A calm layer of drifting fog",tag:"ATMOSPHERE",icon:Wind},{id:"cherry",name:"Cherry blossom",desc:"Delicate pink petals drifting on the breeze",tag:"SPRING",icon:Flower2}];
-type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string};
-const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced"};
+const scenes:Scene[]=[
+{id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
+{id:"rain",name:"Rainy evening",desc:"Gentle rain and a muted atmosphere",tag:"RAIN",icon:CloudRain},
+{id:"storm",name:"Distant storm",desc:"Rain and distant lightning",tag:"WEATHER",icon:Cloud},
+{id:"autumn",name:"Autumn drift",desc:"Slowly falling amber leaves",tag:"SEASONAL",icon:Leaf},
+{id:"meadow",name:"Summer meadow",desc:"Warm air and fireflies",tag:"SUMMER",icon:Sun},
+{id:"mist",name:"Mountain mist",desc:"A calm layer of drifting fog",tag:"ATMOSPHERE",icon:Wind},
+{id:"cherry",name:"Cherry blossom",desc:"Delicate pink petals drifting on the breeze",tag:"SPRING",icon:Flower2}
+];
+type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string;city:string;latitude:number|null;longitude:number|null;autoWeather:boolean;wallpaperPath:string};
+const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced",city:"",latitude:null,longitude:null,autoWeather:false,wallpaperPath:""};
 function load():Settings{try{return {...base,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return base}}
-function Dashboard(){const [tab,setTab]=useState("Overview");const [s,setS]=useState<Settings>(load);const [ready,setReady]=useState(false);const [overlayVisible,setOverlayVisible]=useState(false);useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));const current=scenes.find(x=>x.id===s.scene)!;return <div className="shell"><aside className="sidebar"><div className="brand"><div className="brand-icon"><Snowflake/></div><div><b>WINTERFALL</b><small>DESKTOP ATMOSPHERE</small></div></div><div className="nav-label">WORKSPACE</div>{["Overview","Environments","Effects","Soundscape","Settings"].map((n,i)=>{const I=[CloudSun,Snowflake,Activity,AudioLines,Settings2][i];return <button className={tab===n?"nav active":"nav"} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>})}<div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 04 · 0.4.0</small></div></aside><main className="main"><header><span>WINTERFALL <i>/</i> {tab.toUpperCase()}</span><div className="live"><span className="status-dot"/>{s.active?"ATMOSPHERE ACTIVE":"ATMOSPHERE PAUSED"}</div></header><section className="page"><div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>{tab==="Overview"||tab==="Environments"? <><div className="hero"><div className="moon"/><div className="mountain m1"/><div className="mountain m2"/><div className="pine p1"/><div className="pine p2"/><div className="cabin"><div/><i/><i/></div><div className="ground"/><div className="hero-copy"><label><Snowflake size={13}/> CURRENT ENVIRONMENT</label><h2>{current.name}</h2><p>{current.desc}</p><button className="primary" onClick={()=>update({active:!s.active})}>{s.active?<Pause size={15}/>:<Play size={15}/>} {s.active?"Pause atmosphere":"Resume atmosphere"}</button></div><div className="hero-tag">✦ &nbsp; LIVE SCENE</div></div><div className="section-head"><div><label>DISCOVER</label><h2>Choose your environment</h2></div><span>07 SCENES</span></div><div className="scene-grid">{scenes.map(x=>{const I=x.icon;return <button key={x.id} className={"scene "+(s.scene===x.id?"chosen":"")} onClick={()=>update({scene:x.id})}><div className={"scene-art art-"+x.id}><small>{x.tag}</small><I size={36}/></div><div className="scene-info"><div><b>{x.name}</b><small>{x.desc}</small></div><span>{s.scene===x.id?"✓":"＋"}</span></div></button>})}</div></>:null}{tab==="Effects"||tab==="Settings"||tab==="Soundscape"?<div className="panel"><div className="panel-head"><div><label>{tab.toUpperCase()}</label><h2>{tab==="Effects"?"Atmosphere controls":tab==="Soundscape"?"Ambient audio":"Application preferences"}</h2></div><Settings2/></div>{tab!=="Soundscape"?<><div className="setting"><div><b>Atmosphere intensity</b><small>Adjust the density of desktop effects</small></div><div className="range"><input type="range" min="0" max="100" value={s.intensity} onChange={e=>update({intensity:+e.target.value})}/><b>{s.intensity}%</b></div></div><div className="setting"><div><b>Performance profile</b><small>Balance visual detail and resource use</small></div><select value={s.performance} onChange={e=>update({performance:e.target.value})}><option>Battery saver</option><option>Balanced</option><option>High quality</option></select></div></>:<><div className="setting"><div><b>Soundscape</b><small>Ambient audio layer (coming in Phase 7)</small></div><button className={"switch "+(s.sounds?"on":"")} onClick={()=>update({sounds:!s.sounds})}/></div><div className="setting"><div><b>Volume</b><small>Master ambience volume</small></div><div className="range"><input type="range" min="0" max="100" value={s.volume} onChange={e=>update({volume:+e.target.value})}/><b>{s.volume}%</b></div></div></>}<div className="note"><Gauge size={18}/> <span><b>Built for everyday hardware.</b> Performance controls are designed with integrated graphics and low-power systems in mind.</span></div><button className="reset" onClick={()=>setS(base)}>Reset preferences</button></div>:null}</section></main></div>}
-
+type WeatherNow={temperature:number;code:number;wind:number;description:string};
+function weatherScene(code:number):string{
+ if((code>=71&&code<=77)||(code>=85&&code<=86))return "snow";
+ if(code>=95&&code<=99)return "storm";
+ if((code>=51&&code<=67)||(code>=80&&code<=82))return "rain";
+ if(code===0)return "meadow";
+ if(code===45||code===48||code===1||code===2||code===3)return "mist";
+ return "rain";
+}
+function weatherDescription(code:number):string{
+ if(code===0)return "Clear sky";if(code===1)return "Mainly clear";if(code===2)return "Partly cloudy";if(code===3)return "Overcast";
+ if(code===45||code===48)return "Fog";if(code>=51&&code<=57)return "Drizzle";if(code>=61&&code<=67)return "Rain";
+ if(code>=71&&code<=77)return "Snow";if(code>=80&&code<=82)return "Rain showers";if(code>=85&&code<=86)return "Snow showers";
+ if(code>=95)return "Thunderstorm";return "Current conditions";
+}
+function Dashboard(){
+ const [tab,setTab]=useState("Overview"),[s,setS]=useState<Settings>(load),[ready,setReady]=useState(false),[overlayVisible,setOverlayVisible]=useState(false);
+ const [cityDraft,setCityDraft]=useState(s.city),[weather,setWeather]=useState<WeatherNow|null>(null),[weatherStatus,setWeatherStatus]=useState("Add a city to connect local weather.");
+ const [wallpaperStatus,setWallpaperStatus]=useState(""),fileRef=useRef<HTMLInputElement>(null);
+ useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
+ useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);
+ const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
+ const current=scenes.find(x=>x.id===s.scene)||scenes[0];
+ const loadWeather=async(lat:number,lon:number)=>{
+  setWeatherStatus("Checking the forecast…");
+  try{
+   const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto";
+   const response=await fetch(url);if(!response.ok)throw new Error("Weather service unavailable");
+   const data=await response.json(),now=data.current;
+   const result:WeatherNow={temperature:Math.round(now.temperature_2m),code:now.weather_code,wind:Math.round(now.wind_speed_10m),description:weatherDescription(now.weather_code)};
+   setWeather(result);setWeatherStatus("Updated just now");if(s.autoWeather)update({scene:weatherScene(result.code)});
+  }catch{setWeatherStatus("Couldn't retrieve weather. Check your connection and try again.");}
+ };
+ useEffect(()=>{
+  if(s.latitude===null||s.longitude===null)return;
+  loadWeather(s.latitude,s.longitude);
+  const timer=window.setInterval(()=>loadWeather(s.latitude!,s.longitude!),30*60*1000);
+  return()=>window.clearInterval(timer);
+ },[s.latitude,s.longitude,s.autoWeather]);
+ const findCity=async()=>{
+  const city=cityDraft.trim();if(!city)return;setWeatherStatus("Finding your city…");
+  try{
+   const url="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=en&format=json";
+   const response=await fetch(url);if(!response.ok)throw new Error("City search failed");
+   const data=await response.json(),place=data.results?.[0];
+   if(!place){setWeatherStatus("City not found. Try a nearby larger city.");return;}
+   update({city:place.name+(place.admin1?", "+place.admin1:"")+(place.country?", "+place.country:""),latitude:place.latitude,longitude:place.longitude});
+  }catch{setWeatherStatus("Couldn't search for that city. Check your connection.");}
+ };
+ const chooseWallpaper=(file?:File)=>{
+  if(!file)return;if(file.size>20*1024*1024){setWallpaperStatus("Choose an image smaller than 20 MB.");return;}
+  const reader=new FileReader();reader.onload=async()=>{
+   try{const path=await invoke<string>("set_desktop_wallpaper",{dataUrl:reader.result,fileName:file.name});update({wallpaperPath:path});setWallpaperStatus("Windows desktop wallpaper updated.");}
+   catch(error){setWallpaperStatus(String(error));}
+  };reader.onerror=()=>setWallpaperStatus("Couldn't read that image.");reader.readAsDataURL(file);
+ };
+ return <div className="shell"><aside className="sidebar">
+  <div className="brand"><div className="brand-icon"><Snowflake/></div><div><b>WINTERFALL</b><small>DESKTOP ATMOSPHERE</small></div></div>
+  <div className="nav-label">WORKSPACE</div>
+  {["Overview","Environments","Effects","Weather & Wallpaper","Soundscape","Settings"].map((n,i)=>{const I=[CloudSun,Snowflake,Activity,MapPin,AudioLines,Settings2][i];return <button className={tab===n?"nav active":"nav"} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>})}
+  <div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 05 · 0.5.0</small></div>
+ </aside><main className="main"><header><span>WINTERFALL <i>/</i> {tab.toUpperCase()}</span><div className="live"><span className="status-dot"/>{s.active?"ATMOSPHERE ACTIVE":"ATMOSPHERE PAUSED"}</div></header><section className="page">
+  <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
+  {tab==="Overview"||tab==="Environments"?<><div className="hero"><div className="moon"/><div className="mountain m1"/><div className="mountain m2"/><div className="pine p1"/><div className="pine p2"/><div className="cabin"><div/><i/><i/></div><div className="ground"/><div className="hero-copy"><label><Snowflake size={13}/> CURRENT ENVIRONMENT</label><h2>{current.name}</h2><p>{current.desc}</p><button className="primary" onClick={()=>update({active:!s.active})}>{s.active?<Pause size={15}/>:<Play size={15}/>} {s.active?"Pause atmosphere":"Resume atmosphere"}</button></div><div className="hero-tag">✦ &nbsp; LIVE SCENE</div></div>
+   <div className="section-head"><div><label>DISCOVER</label><h2>Choose your environment</h2></div><span>07 SCENES</span></div>
+   <div className="scene-grid">{scenes.map(x=>{const I=x.icon;return <button key={x.id} className={"scene "+(s.scene===x.id?"chosen":"")} onClick={()=>update({scene:x.id})}><div className={"scene-art art-"+x.id}><small>{x.tag}</small><I size={36}/></div><div className="scene-info"><div><b>{x.name}</b><small>{x.desc}</small></div><span>{s.scene===x.id?"✓":"＋"}</span></div></button>})}</div></>:null}
+  {tab==="Weather & Wallpaper"?<div className="phase-panel">
+   <div className="phase-heading"><div><label>LIVE CONDITIONS</label><h2>Let the sky set the scene.</h2><p>Winterfall can match its atmosphere to the weather in a city you choose.</p></div><CloudSun size={28}/></div>
+   <div className="weather-search"><div className="city-input"><MapPin size={17}/><input value={cityDraft} onChange={e=>setCityDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")findCity()}} placeholder="Search a city, e.g. Bengaluru"/></div><button className="primary" onClick={findCity}>Find city</button></div>
+   <div className="weather-card"><div><label>YOUR WEATHER LOCATION</label><h3>{s.city||"No city selected"}</h3><small>{weatherStatus}</small></div>{weather?<div className="weather-reading"><b>{weather.temperature}°C</b><span>{weather.description} · Wind {weather.wind} km/h</span></div>:<CloudSun size={38}/>}<button className="refresh-button" title="Refresh weather" onClick={()=>s.latitude!==null&&s.longitude!==null?loadWeather(s.latitude,s.longitude):findCity()}><RefreshCw size={16}/></button></div>
+   <div className="setting"><div><b>Follow local weather</b><small>Automatically select the closest matching Winterfall environment and refresh every 30 minutes.</small></div><button className={"switch "+(s.autoWeather?"on":"")} onClick={()=>update({autoWeather:!s.autoWeather})}/></div>
+   <div className="section-head"><div><label>DESKTOP PERSONALISATION</label><h2>Your wallpaper</h2></div><ImageIcon size={20}/></div>
+   <div className="wallpaper-card"><div className="wallpaper-preview"><div className="wallpaper-sky"/><div className="wallpaper-hill"/><div className="wallpaper-hill second"/></div><div className="wallpaper-copy"><b>Make this desktop yours.</b><small>Choose a JPG, PNG or BMP image to set as your actual Windows desktop wallpaper. Your image stays on this PC.</small><button className="primary" onClick={()=>fileRef.current?.click()}><ImageIcon size={15}/> Choose wallpaper</button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/bmp" hidden onChange={e=>chooseWallpaper(e.target.files?.[0])}/><small>{s.wallpaperPath?"Current file: "+s.wallpaperPath:"No custom wallpaper applied yet."}</small><small>{wallpaperStatus}</small></div></div>
+   <div className="note"><Gauge size={18}/><span><b>Privacy first.</b> Weather lookup uses the city you enter and Open-Meteo. Winterfall does not request your device location; your window positions remain local.</span></div>
+  </div>:null}
+  {tab==="Effects"||tab==="Settings"||tab==="Soundscape"?<div className="panel"><div className="panel-head"><div><label>{tab.toUpperCase()}</label><h2>{tab==="Effects"?"Atmosphere controls":tab==="Soundscape"?"Ambient audio":"Application preferences"}</h2></div><Settings2/></div>
+   {tab!=="Soundscape"?<><div className="setting"><div><b>Atmosphere intensity</b><small>Adjust the density of desktop effects</small></div><div className="range"><input type="range" min="0" max="100" value={s.intensity} onChange={e=>update({intensity:+e.target.value})}/><b>{s.intensity}%</b></div></div><div className="setting"><div><b>Performance profile</b><small>Balance visual detail and resource use</small></div><select value={s.performance} onChange={e=>update({performance:e.target.value})}><option>Battery saver</option><option>Balanced</option><option>High quality</option></select></div></>:<><div className="setting"><div><b>Soundscape</b><small>Ambient audio layer (coming in Phase 7)</small></div><button className={"switch "+(s.sounds?"on":"")} onClick={()=>update({sounds:!s.sounds})}/></div><div className="setting"><div><b>Volume</b><small>Master ambience volume</small></div><div className="range"><input type="range" min="0" max="100" value={s.volume} onChange={e=>update({volume:+e.target.value})}/><b>{s.volume}%</b></div></div></>}
+   <div className="note"><Gauge size={18}/> <span><b>Built for everyday hardware.</b> Performance controls are designed with integrated graphics and low-power systems in mind.</span></div><button className="reset" onClick={()=>setS(base)}>Reset preferences</button>
+  </div>:null}
+ </section></main></div>;
+}
 export default function App(){return new URLSearchParams(window.location.search).get("overlay")==="1"?<Overlay/>:<Dashboard/>;}
