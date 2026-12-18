@@ -6,7 +6,7 @@ type CustomSettings={
   accumulationDepth:number;melting:boolean;rainOnWindows:boolean;customPresets:{name:string;scene:string;intensity:number;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number}[];
 };
 const defaults:CustomSettings={particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,customPresets:[]};
-function read():CustomSettings{try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return defaults}}
+function read():CustomSettings & {scene?:string;intensity?:number}{try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return defaults}}
 export default function Customization(){
  const [s,setS]=useState(read),[presetName,setPresetName]=useState(""),[notice,setNotice]=useState("Changes apply to the desktop atmosphere automatically.");
  useEffect(()=>{const sync=()=>setS(read());window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync)},[]);
