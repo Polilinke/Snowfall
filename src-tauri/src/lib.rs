@@ -139,6 +139,26 @@ fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<Stri
 }
 
 #[tauri::command]
+fn restore_original_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let record = directory.join("winterfall-original-wallpaper.txt");
+    let path = std::fs::read_to_string(&record).map_err(|_| "No previous wallpaper has been recorded yet".to_string())?;
+    if !std::path::Path::new(&path).exists() { return Err("The previous wallpaper file is no longer available".into()); }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        let wide: Vec<u16> = std::path::Path::new(&path).as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let result = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wide.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) };
+        if result == 0 { return Err("Windows could not restore the previous wallpaper".into()); }
+        let _ = std::fs::remove_file(record);
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    Err("Wallpaper restore is supported on Windows only".into())
+}
+
+#[tauri::command]
 fn open_customization_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("customization") {
         window.show().map_err(|e| e.to_string())?;
