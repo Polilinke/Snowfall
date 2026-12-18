@@ -14,7 +14,8 @@ export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [settings,setSettings]=useState(readSettings);
   const windowsRef=useRef<DesktopWindow[]>([]);
-  const snowDepthRef=useRef(new Map<number,{depth:number;seen:number}>());\n  const monitorIndex=Number(new URLSearchParams(window.location.search).get("monitor")||0);
+  const snowDepthRef=useRef(new Map<number,{depth:number;seen:number}>());
+  const monitorIndex=Number(new URLSearchParams(window.location.search).get("monitor")||0);
   useEffect(()=>{
     let alive=true;
     const refresh=()=>invoke<DesktopWindow[]>("get_visible_windows").then(items=>{if(alive)windowsRef.current=items}).catch(()=>{});
@@ -45,8 +46,8 @@ export default function Overlay(){
     const makeParticle=(scatter:boolean):Particle=>({
       x:random(0,width),y:scatter?random(0,height):random(-50,-8),
       size:random(1,scene==="rain"||scene==="storm"?2.4:3.2)*(settings.particleSize/100),
-      speed:(scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):random(15,52))*(settings.particleSpeed/100),
-      drift:random(-18,18)+(settings.wind/3),alpha:random(.22,.78),phase:random(0,Math.PI*2),
+      speed:(scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):random(15,52))*(settings.particleSpeed/100)*(settings.gravity/100),
+      drift:random(-18,18)+(settings.wind/3)+(random(-1,1)*(settings.turbulence/10)),alpha:random(.22,.78),phase:random(0,Math.PI*2),
       rotation:random(0,Math.PI*2),spin:random(-1.8,1.8),length:random(9,22)
     });
     const resize=()=>{
