@@ -8,10 +8,10 @@ type CustomSettings={
  particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;
  melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;
  customPresets:Preset[];launchAtStartup:boolean;autoWeather:boolean;weatherTransitions:boolean;monitorEnabled:Record<number,boolean>;
- wallpaperRotation:boolean;wallpaperRotationHours:number;wallpaperIndex:number;seasonalCollection:string;
+ wallpaperRotation:boolean;wallpaperRotationHours:number;wallpaperIndex:number;seasonalCollection:string;weatherMatchedWallpaper:boolean;
  accentColor:string;compactMode:boolean;animatedAtmosphere:boolean;soundscape:string;soundVolume:number;
 };
-const defaults:CustomSettings={particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,customPresets:[],launchAtStartup:false,autoWeather:false,weatherTransitions:true,monitorEnabled:{},wallpaperRotation:false,wallpaperRotationHours:24,wallpaperIndex:0,seasonalCollection:"winter",accentColor:"#9ac9e8",compactMode:false,animatedAtmosphere:true,soundscape:"winter-wind",soundVolume:30};
+const defaults:CustomSettings={particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,customPresets:[],launchAtStartup:false,autoWeather:false,weatherTransitions:true,monitorEnabled:{},wallpaperRotation:false,wallpaperRotationHours:24,wallpaperIndex:0,seasonalCollection:"winter",weatherMatchedWallpaper:false,accentColor:"#9ac9e8",compactMode:false,animatedAtmosphere:true,soundscape:"winter-wind",soundVolume:30};
 function read():CustomSettings & {scene?:string;intensity?:number;city?:string}{try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return defaults}}
 const galleries=[
  {id:"winter",name:"Winter stillness",season:"Winter",top:"#10263d",bottom:"#b8d0dc"},
@@ -71,6 +71,7 @@ export default function Customization(){
  <div className="custom-control"><div><b>Launch when Windows starts</b><small>Start Winterfall automatically after sign-in.</small></div><button className={"switch "+(s.launchAtStartup?"on":"")} disabled={startupBusy} onClick={toggleStartup}/></div>
  <div className="custom-control"><div><b>Follow local weather</b><small>Use the city configured in Weather & Wallpaper.</small></div><button className={"switch "+(s.autoWeather?"on":"")} onClick={()=>{save({autoWeather:!s.autoWeather});}}/></div>
  <div className="custom-control"><div><b>Smooth weather transitions</b><small>Prefer gradual changes when the weather scene changes.</small></div><button className={"switch "+(s.weatherTransitions?"on":"")} onClick={()=>save({weatherTransitions:!s.weatherTransitions})}/></div>
+ <div className="custom-control"><div><b>Match wallpaper to weather</b><small>Use a seasonal wallpaper palette when the forecast changes.</small></div><button className={"switch "+(s.weatherMatchedWallpaper?"on":"")} onClick={()=>save({weatherMatchedWallpaper:!s.weatherMatchedWallpaper})}/></div>
  <div className="custom-control"><div><b>Wallpaper rotation</b><small>Rotate through the built-in seasonal gallery while Winterfall is running.</small></div><button className={"switch "+(s.wallpaperRotation?"on":"")} onClick={()=>save({wallpaperRotation:!s.wallpaperRotation})}/></div>
  <div className="custom-control"><div><b>Rotation interval</b><small>How often the wallpaper changes.</small></div><select value={s.wallpaperRotationHours} onChange={e=>save({wallpaperRotationHours:+e.target.value})}><option value={1}>Every hour</option><option value={6}>Every 6 hours</option><option value={12}>Every 12 hours</option><option value={24}>Daily</option><option value={168}>Weekly</option></select></div>
  </section>
