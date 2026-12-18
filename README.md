@@ -153,23 +153,23 @@ The source and Windows packaging pipeline are implemented, but CI packaging and 
 
 The 0.3 feature centre adds:
 - First-launch onboarding and a dedicated Features & Automation window.
-- A live WebView render-loop monitor, available WebView heap reporting where Chromium exposes it, and Windows battery status.
+- A live system-wide CPU and physical RAM monitor, WebView render-loop FPS, optional WebView heap reporting, and Windows battery status.
 - Optional automatic switch to Battery Saver at 25% battery while unplugged.
 - Daily scheduled scene changes and hemisphere-aware seasonal scene selection while Winterfall is running.
 - Additional interactive objects: firefly, lantern, snow globe and moonlight, alongside Frostlight.
 - Ten additional locally generated wallpaper designs, wallpaper import/index search, and animated-wallpaper transition styles.
 - Six additional procedural sound profiles: fireplace, ocean, night crickets, quiet café, soft river and soft white noise.
-- Imported custom audio as a separate looping playback layer.
+- Imported custom audio stored locally as a separate looping playback layer that continues while the Feature Centre is hidden.
 - JSON configuration backup and restore.
 - Encrypted WebDAV settings synchronisation using AES-GCM and a user-supplied passphrase.
-- GitHub Releases update checks.
+- Automatic GitHub Releases checks at startup and every six hours.
 
 ### Version 0.3 integration notes
 
 - Update discovery is implemented. Silent automatic installation is not enabled yet: Tauri updater signing keys and a protected release secret must be configured before Winterfall can safely install signed updates.
 - WebDAV sync requires a provider that supports HTTPS, WebDAV PUT/GET and browser CORS. Credentials are held only in the open Feature Centre window; sync data is encrypted before transfer.
 - Scheduled scenes, seasonal automation and battery monitoring operate while Winterfall is running. They are not Windows background services and do not execute after the app exits.
-- The performance panel measures the Feature Centre render loop and reports WebView heap only when exposed by the installed WebView2 runtime. It is not a full system profiler.
+- The performance panel reports Windows system-wide CPU and physical RAM, plus Feature Centre render-loop FPS and WebView heap where exposed by the installed WebView2 runtime.
 - Configuration backups contain preferences and wallpaper metadata, not copies of the actual imported media files.
 - Imported audio plays as a separate looping layer. It is not yet mixed into the procedural soundscape engine.
 - Animated wallpaper transitions apply to the animated wallpaper layer; the Windows static wallpaper API itself changes images immediately.
