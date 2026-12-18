@@ -15,11 +15,9 @@ export default function Overlay(){
     document.documentElement.classList.add("winterfall-overlay-mode");
     const sync=()=>setSettings(readSettings());
     window.addEventListener("storage",sync);
-    const poll=window.setInterval(sync,900);
     return ()=>{
       document.documentElement.classList.remove("winterfall-overlay-mode");
       window.removeEventListener("storage",sync);
-      window.clearInterval(poll);
     };
   },[]);
   useEffect(()=>{
