@@ -328,6 +328,38 @@ fn get_monitors(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     }).collect())
 }
 
+
+#[tauri::command]
+fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let existing: Vec<_> = app.webview_windows().into_iter()
+        .filter(|(label, _)| label.starts_with("interactive-object-"))
+        .map(|(_, window)| window).collect();
+    if !enabled {
+        for window in existing { window.close().map_err(|e| e.to_string())?; }
+        return Ok(());
+    }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let label = format!("interactive-object-{index}");
+        if let Some(window) = app.get_webview_window(&label) {
+            window.show().map_err(|e| e.to_string())?;
+            continue;
+        }
+        let position = monitor.position();
+        let size = monitor.size();
+        let scale = monitor.scale_factor();
+        WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html?object=1".into()))
+            .title("Winterfall Frostlight")
+            .position(position.x as f64 / scale + size.width as f64 / scale - 150.0,
+                      position.y as f64 / scale + 96.0)
+            .inner_size(112.0, 112.0)
+            .transparent(true).decorations(false).shadow(false)
+            .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false)
+            .build().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
     use tauri_plugin_autostart::ManagerExt;
@@ -365,7 +397,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,set_startup_enabled,set_interactive_objects_enabled])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
