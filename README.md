@@ -6,7 +6,7 @@ A Windows desktop ambience application built with Tauri 2, Rust, React and TypeS
 
 The repository contains the Phase 1 application source:
 - Dark desktop dashboard with Overview, Environments, Effects, Soundscape and Settings sections
-- Six selectable environment presets
+- Seven selectable environment presets
 - Persistent local preferences and intensity/performance controls
 - Tauri 2 native shell with a Windows system-tray menu and close-to-tray behavior
 - Windows MSI and NSIS bundle configuration
