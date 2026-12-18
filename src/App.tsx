@@ -5,6 +5,7 @@ import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
 import Customization from "./Customization";
 import Wallpaper from "./Wallpaper";
+import InteractiveObject from "./InteractiveObject";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
@@ -15,8 +16,8 @@ const scenes:Scene[]=[
 {id:"mist",name:"Mountain mist",desc:"A calm layer of drifting fog",tag:"ATMOSPHERE",icon:Wind},
 {id:"cherry",name:"Cherry blossom",desc:"Delicate pink petals drifting on the breeze",tag:"SPRING",icon:Flower2}
 ];
-type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string;city:string;latitude:number|null;longitude:number|null;autoWeather:boolean;wallpaperPath:string};
-const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced",city:"",latitude:null,longitude:null,autoWeather:false,wallpaperPath:""};
+type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string;city:string;latitude:number|null;longitude:number|null;autoWeather:boolean;wallpaperPath:string;interactiveObjects:boolean};
+const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced",city:"",latitude:null,longitude:null,autoWeather:false,wallpaperPath:"",interactiveObjects:false};
 function load():Settings{try{return {...base,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return base}}
 type WeatherNow={temperature:number;code:number;wind:number;description:string};
 function weatherScene(code:number):string{
@@ -44,14 +45,16 @@ function Dashboard(){
   const applyAppearance=()=>{try{const prefs=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");document.documentElement.style.setProperty("--winterfall-accent",prefs.accentColor||"#9ac9e8");document.body.classList.toggle("winterfall-compact",!!prefs.compactMode);}catch{}};
   applyAppearance();window.addEventListener("storage",applyAppearance);return()=>window.removeEventListener("storage",applyAppearance);
  },[]);
+ useEffect(()=>{const refresh=()=>invoke("refresh_display_windows").catch(()=>{});refresh();const timer=window.setInterval(refresh,10000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
   invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
+  if(load().interactiveObjects)invoke("set_interactive_objects_enabled",{enabled:true}).catch(()=>{});
   let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
-  listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
+  listen("winterfall://toggle-pause",()=>{const current=load(),next={...current,active:!current.active};localStorage.setItem("winterfall-settings",JSON.stringify(next));setS(next);window.dispatchEvent(new Event("winterfall-settings-updated"));}).then(f=>offPause=f);
   listen("winterfall://shortcut-toggle-overlay",()=>setOverlayVisible(v=>{const next=!v;invoke("set_overlay_enabled",{enabled:next}).catch(()=>{});return next;})).then(f=>offOverlay=f);
   return()=>{offPause?.();offOverlay?.()};
  },[]);
- const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
+ const update=(p:Partial<Settings>)=>{const next={...load(),...p};localStorage.setItem("winterfall-settings",JSON.stringify(next));setS(next);window.dispatchEvent(new Event("winterfall-settings-updated"));};
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
  useEffect(()=>{
   const rotate=()=>{
@@ -122,7 +125,7 @@ function Dashboard(){
   <div className="brand"><div className="brand-icon"><Snowflake/></div><div><b>WINTERFALL</b><small>DESKTOP ATMOSPHERE</small></div></div>
   <div className="nav-label">WORKSPACE</div>
   {["Overview","Environments","Effects","Weather & Wallpaper","Soundscape","Settings"].map((n,i)=>{const I=[CloudSun,Snowflake,Activity,MapPin,AudioLines,Settings2][i];return <button className={tab===n?"nav active":"nav"} onClick={()=>setTab(n)} key={n}><I size={17}/>{n}</button>})}
-  <div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 05 · 0.5.0</small></div>
+  <div className="side-bottom"><div className="status-dot"/><span>{ready?"Desktop service connected":"Preview mode"}</span><small>PHASE 09 · 0.2.0</small></div>
  </aside><main className="main"><header><span>WINTERFALL <i>/</i> {tab.toUpperCase()}</span><div className="live"><span className="status-dot"/>{s.active?"ATMOSPHERE ACTIVE":"ATMOSPHERE PAUSED"}</div></header><section className="page">
   <div className="intro"><div><label>YOUR PERSONAL AMBIENCE</label><h1>{tab==="Overview"?"A quieter kind of desktop.":tab}</h1><p>Shape the atmosphere around your workspace.</p></div><div className="intro-actions"><div className="date">✧ &nbsp; WINTER COLLECTION</div><button className="overlay-launch" onClick={()=>invoke("open_customization_window")}>Customise desktop ↗</button><button className="overlay-launch" onClick={()=>invoke("set_overlay_enabled",{enabled:!overlayVisible}).then(()=>setOverlayVisible(v=>!v))}>{overlayVisible?"Hide desktop overlay":"Show on desktop ↗"}</button></div></div>
   {tab==="Overview"||tab==="Environments"?<><div className="hero"><div className="moon"/><div className="mountain m1"/><div className="mountain m2"/><div className="pine p1"/><div className="pine p2"/><div className="cabin"><div/><i/><i/></div><div className="ground"/><div className="hero-copy"><label><Snowflake size={13}/> CURRENT ENVIRONMENT</label><h2>{current.name}</h2><p>{current.desc}</p><button className="primary" onClick={()=>update({active:!s.active})}>{s.active?<Pause size={15}/>:<Play size={15}/>} {s.active?"Pause atmosphere":"Resume atmosphere"}</button></div><div className="hero-tag">✦ &nbsp; LIVE SCENE</div></div>
@@ -143,4 +146,4 @@ function Dashboard(){
   </div>:null}
  </section></main></div>;
 }
-export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:<Dashboard/>;}
+export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:q.get("object")==="1"?<InteractiveObject/>:<Dashboard/>;}
