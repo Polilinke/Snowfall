@@ -191,7 +191,7 @@ fn set_wallpaper_from_path(app: tauri::AppHandle, path: String) -> Result<(), St
 
 #[cfg(target_os = "windows")]
 fn attach_wallpaper_window_to_desktop(hwnd: windows_sys::Win32::Foundation::HWND) -> Result<(), String> {
-    use windows_sys::Win32::Foundation::{BOOL, LPARAM};
+    use windows_sys::Win32::Foundation::{BOOL, LPARAM, HWND};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
     struct Search { shell: Vec<u16>, worker: Vec<u16>, found: HWND }
     unsafe extern "system" fn find_worker(top: HWND, data: LPARAM) -> BOOL {
@@ -300,8 +300,6 @@ fn open_customization_window(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     Ok(())
 }
-
-#[tauri::command]
 
 #[derive(Clone, Serialize)]
 struct MonitorInfo {
