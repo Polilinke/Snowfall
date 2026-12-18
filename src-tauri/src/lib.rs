@@ -173,6 +173,27 @@ fn import_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, S
     Ok(path.to_string_lossy().to_string())
 }
 
+
+#[tauri::command]
+fn import_audio(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
+    let (header, encoded) = data_url.split_once(',').ok_or("Invalid audio data")?;
+    let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported audio data")?;
+    let extension = match mime {
+        "audio/mpeg" => "mp3", "audio/wav" | "audio/x-wav" => "wav",
+        "audio/ogg" => "ogg", "audio/mp4" | "audio/aac" => "m4a",
+        "audio/flac" => "flac", "audio/webm" => "webm",
+        _ => return Err("Supported audio formats: MP3, WAV, OGG, M4A, FLAC and WebM".into())
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Could not decode audio")?;
+    if bytes.len() > 100 * 1024 * 1024 { return Err("Audio files must be smaller than 100 MB".into()); }
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?.join("audio");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis();
+    let path = directory.join(format!("winterfall-audio-{stamp}.{extension}"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 #[tauri::command]
 fn set_wallpaper_from_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("wallpapers").canonicalize().map_err(|e|e.to_string())?;
@@ -509,7 +530,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
