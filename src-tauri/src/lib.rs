@@ -116,8 +116,18 @@ fn set_desktop_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<Stri
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETDESKWALLPAPER, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE};
+        let original_record = directory.join("winterfall-original-wallpaper.txt");
+        if !original_record.exists() {
+            let mut buffer = vec![0u16; 32768];
+            let ok = unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, buffer.len() as u32, buffer.as_mut_ptr() as *mut _, 0) };
+            if ok != 0 {
+                let end = buffer.iter().position(|v| *v == 0).unwrap_or(buffer.len());
+                let current = std::ffi::OsString::from_wide(&buffer[..end]);
+                let _ = std::fs::write(&original_record, std::path::PathBuf::from(current).to_string_lossy().as_bytes());
+            }
+        }
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
         let result = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wide.as_ptr() as *mut _, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) };
         if result == 0 { return Err("Windows could not apply this wallpaper".into()); }
@@ -174,7 +184,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
  .on_window_event(|window,event|{
    if window.label()=="main" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
