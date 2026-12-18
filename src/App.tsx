@@ -39,6 +39,10 @@ function Dashboard(){
  useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
  useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
  useEffect(()=>{
+  const applyAppearance=()=>{try{const prefs=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");document.documentElement.style.setProperty("--winterfall-accent",prefs.accentColor||"#9ac9e8");document.body.classList.toggle("winterfall-compact",!!prefs.compactMode);}catch{}};
+  applyAppearance();window.addEventListener("storage",applyAppearance);return()=>window.removeEventListener("storage",applyAppearance);
+ },[]);
+ useEffect(()=>{
   invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
   let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
   listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
@@ -76,6 +80,12 @@ function Dashboard(){
    const data=await response.json(),now=data.current;
    const result:WeatherNow={temperature:Math.round(now.temperature_2m),code:now.weather_code,wind:Math.round(now.wind_speed_10m),description:weatherDescription(now.weather_code)};
    setWeather(result);setWeatherStatus("Updated just now");if(s.autoWeather)update({scene:weatherScene(result.code)});
+   const preferences=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");
+   if(preferences.weatherMatchedWallpaper){
+    const palette=result.code>=71&&result.code<=86?["#10263d","#b8d0dc"]:result.code>=95?["#171d32","#68768d"]:(result.code>=51&&result.code<=82)?["#183446","#779aa8"]:(result.code===0?["#244b48","#e6c77e"]:["#293b50","#b7c6ce"]);
+    const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;const ctx=canvas.getContext("2d");
+    if(ctx){const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palette[0]);gradient.addColorStop(1,palette[1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);ctx.fillStyle="rgba(5,15,25,.38)";ctx.beginPath();ctx.moveTo(0,820);ctx.quadraticCurveTo(450,490,900,800);ctx.quadraticCurveTo(1400,470,1920,790);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();invoke("set_desktop_wallpaper",{dataUrl:canvas.toDataURL("image/png")}).catch(()=>{});}
+   }
   }catch{setWeatherStatus("Couldn't retrieve weather. Check your connection and try again.");}
  };
  useEffect(()=>{
