@@ -5,6 +5,7 @@ import {listen} from "@tauri-apps/api/event";
 import Overlay from "./Overlay";
 import Customization from "./Customization";
 import Wallpaper from "./Wallpaper";
+import InteractiveObject from "./InteractiveObject";
 type Scene={id:string;name:string;desc:string;tag:string;icon:any};
 const scenes:Scene[]=[
 {id:"snow",name:"Quiet snowfall",desc:"Soft flakes drifting across your desktop",tag:"WINTER",icon:Snowflake},
@@ -46,6 +47,7 @@ function Dashboard(){
  },[]);
  useEffect(()=>{
   invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
+  if(load().interactiveObjects)invoke("set_interactive_objects_enabled",{enabled:true}).catch(()=>{});
   let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
   listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
   listen("winterfall://shortcut-toggle-overlay",()=>setOverlayVisible(v=>{const next=!v;invoke("set_overlay_enabled",{enabled:next}).catch(()=>{});return next;})).then(f=>offOverlay=f);
@@ -143,4 +145,4 @@ function Dashboard(){
   </div>:null}
  </section></main></div>;
 }
-export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:<Dashboard/>;}
+export default function App(){const q=new URLSearchParams(window.location.search);return q.get("overlay")==="1"?<Overlay/>:q.get("customize")==="1"?<Customization/>:q.get("wallpaper")==="1"?<Wallpaper/>:q.get("object")==="1"?<InteractiveObject/>:<Dashboard/>;}
