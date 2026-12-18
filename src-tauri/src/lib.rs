@@ -159,7 +159,16 @@ fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Strin
 
 #[cfg_attr(mobile,tauri::mobile_entry_point)]
 pub fn run(){
- tauri::Builder::default()\n .plugin(tauri_plugin_opener::init())\n .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None::<Vec<&str>>))\n .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {\n   use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};\n   if event.state() == ShortcutState::Pressed {\n     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyW) { let _ = app.emit("winterfall://shortcut-toggle-overlay", ()); }\n     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }\n   }\n }).build())
+ tauri::Builder::default()
+ .plugin(tauri_plugin_opener::init())
+ .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None::<Vec<&str>>))
+ .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {
+   use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
+   if event.state() == ShortcutState::Pressed {
+     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyW) { let _ = app.emit("winterfall://shortcut-toggle-overlay", ()); }
+     if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
+   }
+ }).build())
  .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,open_customization_window,get_monitors,set_startup_enabled])
  .on_window_event(|window,event|{
    if window.label()=="main" {
@@ -167,20 +176,20 @@ pub fn run(){
    }
  })
  .setup(|app|{
-  let overlay=WebviewWindowBuilder::new(app,"overlay",WebviewUrl::App("index.html?overlay=1".into()))
-   .title("Winterfall Atmosphere")
-   .fullscreen(true)
-   .transparent(true)
-   .no_redirection_bitmap(true)
-   .decorations(false)
-   .shadow(false)
-   .always_on_top(true)
-   .skip_taskbar(true)
-   .focused(false)
-   .visible(false)
-   .resizable(false)
-   .build()?;
-  overlay.set_ignore_cursor_events(true)?;
+  use tauri_plugin_global_shortcut::GlobalShortcutExt;
+  app.global_shortcut().register("ctrl+alt+w")?;
+  app.global_shortcut().register("ctrl+alt+p")?;
+  let monitors = app.available_monitors()?;
+  for (index, monitor) in monitors.iter().enumerate() {
+   let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+   let overlay = WebviewWindowBuilder::new(app, format!("overlay-{index}"), WebviewUrl::App(format!("index.html?overlay=1&monitor={index}").into()))
+    .title("Winterfall Atmosphere")
+    .position(position.x as f64 / scale, position.y as f64 / scale)
+    .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+    .transparent(true).no_redirection_bitmap(true).decorations(false).shadow(false)
+    .always_on_top(true).skip_taskbar(true).focused(false).visible(false).resizable(false).build()?;
+   overlay.set_ignore_cursor_events(true)?;
+  }
 
   let show=MenuItem::with_id(app,"show","Open Winterfall",true,None::<&str>)?;
   let pause=MenuItem::with_id(app,"pause","Pause atmosphere",true,None::<&str>)?;
