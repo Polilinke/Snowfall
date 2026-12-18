@@ -361,6 +361,28 @@ fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Resu
 }
 
 
+
+#[tauri::command]
+fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: bool) -> Result<(), String> {
+    if !["firefly", "lantern", "snowglobe", "moon"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
+    let prefix = format!("interactive-object-{variant}-");
+    let existing: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with(&prefix)).map(|(_, window)| window).collect();
+    if !enabled { for window in existing { window.close().map_err(|e| e.to_string())?; } return Ok(()); }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let label = format!("interactive-object-{variant}-{index}");
+        if app.get_webview_window(&label).is_some() { continue; }
+        let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
+        WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?object=1&type={variant}").into()))
+            .title(format!("Winterfall {variant}"))
+            .position(position.x as f64 / scale + size.width as f64 / scale - 180.0, position.y as f64 / scale + 230.0)
+            .inner_size(112.0, 112.0).transparent(true).decorations(false).shadow(false)
+            .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false)
+            .build().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
@@ -406,7 +428,7 @@ fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, St
             }
         }
         for (label, window) in object_windows {
-            if let Some(index) = label.strip_prefix("interactive-object-").and_then(|v| v.parse::<usize>().ok()) {
+            if let Some(index) = label.strip_prefix("interactive-object-").and_then(|v| v.split("-").last()).and_then(|v| v.parse::<usize>().ok()) {
                 if index >= monitors.len() { let _ = window.close(); }
             }
         }
@@ -455,7 +477,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
