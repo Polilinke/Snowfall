@@ -16,8 +16,8 @@ const scenes:Scene[]=[
 {id:"mist",name:"Mountain mist",desc:"A calm layer of drifting fog",tag:"ATMOSPHERE",icon:Wind},
 {id:"cherry",name:"Cherry blossom",desc:"Delicate pink petals drifting on the breeze",tag:"SPRING",icon:Flower2}
 ];
-type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string;city:string;latitude:number|null;longitude:number|null;autoWeather:boolean;wallpaperPath:string};
-const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced",city:"",latitude:null,longitude:null,autoWeather:false,wallpaperPath:""};
+type Settings={active:boolean;scene:string;intensity:number;sounds:boolean;volume:number;performance:string;city:string;latitude:number|null;longitude:number|null;autoWeather:boolean;wallpaperPath:string;interactiveObjects:boolean};
+const base:Settings={active:true,scene:"snow",intensity:58,sounds:true,volume:34,performance:"Balanced",city:"",latitude:null,longitude:null,autoWeather:false,wallpaperPath:"",interactiveObjects:false};
 function load():Settings{try{return {...base,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")}}catch{return base}}
 type WeatherNow={temperature:number;code:number;wind:number;description:string};
 function weatherScene(code:number):string{
