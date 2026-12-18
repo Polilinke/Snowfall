@@ -455,9 +455,9 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,get_power_status,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled])
  .on_window_event(|window,event|{
-   if window.label()=="main" || window.label()=="customization" {
+   if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
    }
  })
