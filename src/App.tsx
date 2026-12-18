@@ -38,9 +38,36 @@ function Dashboard(){
  const [wallpaperStatus,setWallpaperStatus]=useState(""),fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{localStorage.setItem("winterfall-settings",JSON.stringify(s))},[s]);
  useEffect(()=>{const sync=()=>setS(load());window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync)}},[]);
- useEffect(()=>{invoke("app_ready").then(()=>setReady(true)).catch(()=>{});let off:(()=>void)|undefined;listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>off=f);return()=>off?.()},[]);
+ useEffect(()=>{
+  invoke("app_ready").then(()=>setReady(true)).catch(()=>{});
+  let offPause:(()=>void)|undefined,offOverlay:(()=>void)|undefined;
+  listen("winterfall://toggle-pause",()=>setS(v=>({...v,active:!v.active}))).then(f=>offPause=f);
+  listen("winterfall://shortcut-toggle-overlay",()=>setOverlayVisible(v=>{const next=!v;invoke("set_overlay_enabled",{enabled:next}).catch(()=>{});return next;})).then(f=>offOverlay=f);
+  return()=>{offPause?.();offOverlay?.()};
+ },[]);
  const update=(p:Partial<Settings>)=>setS(v=>({...v,...p}));
  const current=scenes.find(x=>x.id===s.scene)||scenes[0];
+ useEffect(()=>{
+  const rotate=()=>{
+   try{
+    const stored=JSON.parse(localStorage.getItem("winterfall-settings")||"{}");
+    if(!stored.wallpaperRotation)return;
+    const interval=(Number(stored.wallpaperRotationHours)||24)*60*60*1000;
+    if(Date.now()-Number(stored.lastWallpaperRotation||0)<interval)return;
+    const palettes=[["#10263d","#b8d0dc"],["#4b2530","#e0a56c"],["#43334e","#e6a9b8"],["#244b48","#e6c77e"],["#080d25","#435b86"],["#092d3a","#6c6ba6"]];
+    const index=((Number(stored.wallpaperIndex)||0)+1)%palettes.length;
+    const canvas=document.createElement("canvas");canvas.width=1920;canvas.height=1080;
+    const ctx=canvas.getContext("2d");if(!ctx)return;
+    const gradient=ctx.createLinearGradient(0,0,0,1080);gradient.addColorStop(0,palettes[index][0]);gradient.addColorStop(1,palettes[index][1]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);
+    const glow=ctx.createRadialGradient(1450,260,10,1450,260,450);glow.addColorStop(0,"rgba(255,239,211,.62)");glow.addColorStop(1,"rgba(255,239,211,0)");ctx.fillStyle=glow;ctx.fillRect(900,0,1020,800);
+    ctx.fillStyle="rgba(5,15,25,.42)";ctx.beginPath();ctx.moveTo(0,800);ctx.quadraticCurveTo(420,450,850,790);ctx.quadraticCurveTo(1320,430,1920,780);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();
+    invoke("set_desktop_wallpaper",{dataUrl:canvas.toDataURL("image/png")}).then(()=>{
+      stored.wallpaperIndex=index;stored.lastWallpaperRotation=Date.now();localStorage.setItem("winterfall-settings",JSON.stringify(stored));
+    }).catch(()=>{});
+   }catch{}
+  };
+  const timer=window.setInterval(rotate,60*1000);return()=>window.clearInterval(timer);
+ },[]);
  const loadWeather=async(lat:number,lon:number)=>{
   setWeatherStatus("Checking the forecast…");
   try{
