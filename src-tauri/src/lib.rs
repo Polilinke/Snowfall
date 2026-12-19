@@ -18,7 +18,7 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
     use windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute;
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
+        EnumWindows, FindWindowW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
         GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible,
         GWL_EXSTYLE, WS_EX_TOOLWINDOW,
     };
@@ -83,6 +83,30 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
     let mut windows = Vec::new();
     unsafe {
         EnumWindows(Some(collect), &mut windows as *mut Vec<DesktopWindow> as LPARAM);
+
+        // Treat the Windows taskbar as a separate horizontal surface.
+        // It is rendered only as a narrow snow ridge at its top edge.
+        for class_name in ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"] {
+            let class_wide: Vec<u16> = class_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let hwnd = FindWindowW(class_wide.as_ptr(), std::ptr::null());
+            if hwnd.is_null() || IsWindowVisible(hwnd) == 0 {
+                continue;
+            }
+            let id = hwnd as usize as u64;
+            if windows.iter().any(|window| window.id == id) {
+                continue;
+            }
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(hwnd, &mut rect) != 0 && rect.right > rect.left && rect.bottom > rect.top {
+                windows.push(DesktopWindow {
+                    id,
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                });
+            }
+        }
     }
     windows
 }
