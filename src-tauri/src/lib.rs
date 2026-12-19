@@ -99,7 +99,7 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
         1
     }
 
-    let mut windows = Vec::new();
+    let mut windows: Vec<DesktopWindow> = Vec::new();
     unsafe {
         EnumWindows(Some(collect), &mut windows as *mut Vec<DesktopWindow> as LPARAM);
 
