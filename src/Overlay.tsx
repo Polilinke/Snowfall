@@ -148,7 +148,7 @@ export default function Overlay(){
           if(!desktopState)desktopState={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:0,lastBottom:0,
             lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
           if(settings.active&&intensity>0)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+dt*.20*(intensity/58));
-          else if((settings.melting||settings.fireplaceEnabled)&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*(settings.fireplaceEnabled?.62:.22));
+          if((settings.melting||settings.fireplaceEnabled)&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*(settings.fireplaceEnabled?.62:.42));
           desktopState.seen=time;snowDepthRef.current.set(0,desktopState);liveIds.add(0);
         }else if(desktopState){desktopState.depth=0;}
 
