@@ -47,7 +47,7 @@ export default function Overlay(){
           const reversedX=previous.vx*rawVx< -18000&&Math.abs(previous.vx)>130&&Math.abs(rawVx)>130;
           const reversedY=previous.vy*rawVy< -18000&&Math.abs(previous.vy)>130&&Math.abs(rawVy)>130;
           if(reversedX||reversedY)shakeEnergy+=.78;
-          let releaseCount=previous.releaseCount,releaseStrength=0,lastReleaseAt=previous.lastReleaseAt;
+          let releaseCount=previous.releaseCount,releaseStrength=previous.releaseStrength,lastReleaseAt=previous.lastReleaseAt;
           if(speed>920&&now-lastReleaseAt>420){releaseCount++;releaseStrength=.24;lastReleaseAt=now;}
           else if(speed>480&&now-lastReleaseAt>650){releaseCount++;releaseStrength=.12;lastReleaseAt=now;}
           if(shakeEnergy>=1.2&&now-lastReleaseAt>300){releaseCount++;releaseStrength=.72;lastReleaseAt=now;shakeEnergy*=.2;}
@@ -161,15 +161,22 @@ export default function Overlay(){
               const depth=pile.depth;
               ctx.beginPath();ctx.moveTo(left,y+1);
               const steps=Math.max(2,Math.ceil((right-left)/42));
+              const drift=motion?Math.max(-.16,Math.min(.16,motion.vx/4200)):0;
               for(let k=0;k<=steps;k++){
                 const x=left+(right-left)*k/steps;
-                const mound=Math.sin((x-left)*.075+win.id%17)*.22+.72+Math.sin((x-left)*.021+win.id%11)*.18;
+                const progress=k/steps;
+                const mound=Math.sin((x-left)*.075+win.id%17)*.22+.72+Math.sin((x-left)*.021+win.id%11)*.18+drift*(progress-.5);
                 ctx.lineTo(x,y-depth*Math.max(.15,mound));
               }
               ctx.lineTo(right,y+1);ctx.closePath();
-              ctx.fillStyle="rgba(224,240,248,.88)";ctx.fill();
-              ctx.beginPath();ctx.moveTo(left,y-depth*.35);ctx.lineTo(right,y-depth*.35);
-              ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=1;ctx.stroke();
+              const snowShade=ctx.createLinearGradient(0,y-depth,0,y+2);
+              snowShade.addColorStop(0,"rgba(250,254,255,.97)");
+              snowShade.addColorStop(.58,"rgba(226,241,249,.92)");
+              snowShade.addColorStop(1,"rgba(184,211,226,.68)");
+              ctx.shadowColor="rgba(210,232,244,.22)";ctx.shadowBlur=5;
+              ctx.fillStyle=snowShade;ctx.fill();ctx.shadowBlur=0;
+              ctx.beginPath();ctx.moveTo(left,y-depth*.32);ctx.quadraticCurveTo((left+right)/2,y-depth*.62,right,y-depth*.3);
+              ctx.strokeStyle="rgba(255,255,255,.76)";ctx.lineWidth=1.15;ctx.stroke();
             }
           }
         }
