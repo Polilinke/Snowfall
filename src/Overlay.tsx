@@ -9,18 +9,56 @@ function readSettings():Settings{
 }
 type Particle={x:number;y:number;size:number;speed:number;drift:number;alpha:number;phase:number;rotation:number;spin:number;length:number};
 type DesktopWindow={id:number;left:number;top:number;right:number;bottom:number};
+type WindowMotion={vx:number;vy:number;speed:number;shakeEnergy:number;lastSample:number;lastSeen:number;releaseCount:number;releaseStrength:number;lastReleaseAt:number};
+type LooseSnow={x:number;y:number;vx:number;vy:number;size:number;alpha:number;rotation:number;spin:number;life:number;sourceId:number};
 
 export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [settings,setSettings]=useState(readSettings);
   const windowsRef=useRef<DesktopWindow[]>([]);
   const snowDepthRef=useRef(new Map<number,{depth:number;seen:number}>());
+  const motionRef=useRef(new Map<number,WindowMotion>());
   const monitorIndex=Number(new URLSearchParams(window.location.search).get("monitor")||0);
   useEffect(()=>{
     let alive=true;
-    const refresh=()=>invoke<DesktopWindow[]>("get_visible_windows").then(items=>{if(alive)windowsRef.current=items}).catch(()=>{});
+    let refreshing=false;
+    const refresh=async()=>{
+      if(refreshing)return;
+      refreshing=true;
+      try{
+        const items=await invoke<DesktopWindow[]>("get_visible_windows");
+        if(!alive)return;
+        const now=performance.now();
+        const activeIds=new Set<number>();
+        for(const item of items){
+          activeIds.add(item.id);
+          const previous=motionRef.current.get(item.id);
+          if(!previous){
+            motionRef.current.set(item.id,{vx:0,vy:0,speed:0,shakeEnergy:0,lastSample:now,lastSeen:now,releaseCount:0,releaseStrength:0,lastReleaseAt:0});
+            continue;
+          }
+          const elapsed=Math.max(16,now-previous.lastSample);
+          const dx=item.left-(windowsRef.current.find(w=>w.id===item.id)?.left??item.left);
+          const dy=item.top-(windowsRef.current.find(w=>w.id===item.id)?.top??item.top);
+          const rawVx=dx/elapsed*1000,rawVy=dy/elapsed*1000;
+          const vx=previous.vx*.35+rawVx*.65,vy=previous.vy*.35+rawVy*.65;
+          const speed=Math.hypot(vx,vy);
+          let shakeEnergy=Math.max(0,previous.shakeEnergy-elapsed/680);
+          const reversedX=previous.vx*rawVx< -18000&&Math.abs(previous.vx)>130&&Math.abs(rawVx)>130;
+          const reversedY=previous.vy*rawVy< -18000&&Math.abs(previous.vy)>130&&Math.abs(rawVy)>130;
+          if(reversedX||reversedY)shakeEnergy+=.78;
+          let releaseCount=previous.releaseCount,releaseStrength=0,lastReleaseAt=previous.lastReleaseAt;
+          if(speed>920&&now-lastReleaseAt>420){releaseCount++;releaseStrength=.24;lastReleaseAt=now;}
+          if(shakeEnergy>=1.2&&now-lastReleaseAt>300){releaseCount++;releaseStrength=.72;lastReleaseAt=now;shakeEnergy*=.2;}
+          motionRef.current.set(item.id,{vx,vy,speed,shakeEnergy,lastSample:now,lastSeen:now,releaseCount,releaseStrength,lastReleaseAt});
+        }
+        for(const [id,motion] of motionRef.current)if(!activeIds.has(id)&&now-motion.lastSeen>5000)motionRef.current.delete(id);
+        windowsRef.current=items;
+      }catch{}
+      finally{refreshing=false;}
+    };
     refresh();
-    const timer=window.setInterval(refresh,900);
+    const timer=window.setInterval(refresh,100);
     return ()=>{alive=false;window.clearInterval(timer)};
   },[]);
   useEffect(()=>{
@@ -40,6 +78,8 @@ export default function Overlay(){
     let width=0,height=0,raf=0,last=0,lightning=0,nextFlash=0;
     if(settings.weatherTransitions){const mode=settings.wallpaperTransition||"fade";canvas.style.transition=mode==="none"?"none":"opacity 850ms ease, filter 850ms ease, transform 850ms ease";canvas.style.opacity="0";canvas.style.filter=mode==="dissolve"?"blur(14px)":"none";canvas.style.transform=mode==="zoom"?"scale(1.035)":mode==="drift"?"translateY(8px)":"none";requestAnimationFrame(()=>{canvas.style.opacity="1";canvas.style.filter="blur(0)";canvas.style.transform="none";});}else{canvas.style.transition="none";canvas.style.opacity="1";canvas.style.filter="none";canvas.style.transform="none";}
     let particles:Particle[]=[];
+    let looseSnow:LooseSnow[]=[];
+    const handledReleases=new Map<number,number>();
     const quality=settings.performance==="Battery saver"?0.38:settings.performance==="High quality"?1.15:0.72;
     const profileFps=settings.performance==="Battery saver"?24:settings.performance==="High quality"?60:40;
     const frameInterval=1000/Math.min(profileFps,Math.max(15,Math.min(60,settings.overlayFpsCap||40)));
@@ -99,6 +139,17 @@ export default function Overlay(){
           }
           let pile=snowDepthRef.current.get(win.id)||{depth:0,seen:time};
           pile.seen=time;
+          const motion=motionRef.current.get(win.id);
+          if(motion&&motion.releaseCount>(handledReleases.get(win.id)||0)&&pile.depth>.35){
+            const released=Math.min(pile.depth,Math.max(.8,pile.depth*motion.releaseStrength));
+            pile.depth=Math.max(0,pile.depth-released);
+            const amount=Math.min(24,Math.max(4,Math.round(5+released*1.5)));
+            for(let n=0;n<amount;n++){
+              const spawnX=Math.max(0,Math.min(width,random(x1,x2)));
+              looseSnow.push({x:spawnX,y:y-random(0,Math.max(1,released)),vx:random(-48,48)+(motion.vx*.12),vy:random(25,95)+Math.abs(motion.vy)*.035,size:random(1.2,3.7),alpha:random(.45,.9),rotation:random(0,Math.PI*2),spin:random(-3,3),life:random(1.4,3.2),sourceId:win.id});
+            }
+            handledReleases.set(win.id,motion.releaseCount);
+          }
           if(settings.active&&intensity>0)pile.depth=Math.min(settings.accumulationDepth,pile.depth+dt*.32*(intensity/58));
           else if(settings.melting&&pile.depth>0)pile.depth=Math.max(0,pile.depth-dt*.22);
           snowDepthRef.current.set(win.id,pile);
@@ -121,7 +172,27 @@ export default function Overlay(){
             }
           }
         }
-        for(const [id,pile] of snowDepthRef.current)if(!liveIds.has(id)&&time-pile.seen>5000)snowDepthRef.current.delete(id);
+        for(const [id,pile] of snowDepthRef.current)if(!liveIds.has(id)&&time-pile.seen>5000){snowDepthRef.current.delete(id);handledReleases.delete(id);}
+        for(let i=looseSnow.length-1;i>=0;i--){
+          const flake=looseSnow[i],previousY=flake.y;
+          flake.vy+=360*dt;flake.vx*=Math.pow(.985,dt*60);flake.x+=flake.vx*dt;flake.y+=flake.vy*dt;
+          flake.rotation+=flake.spin*dt;flake.life-=dt;
+          let landed=false;
+          for(const target of visible){
+            if(target.id===flake.sourceId)continue;
+            const left=(target.left-screenOffsetX)/dpr,right=(target.right-screenOffsetX)/dpr,top=(target.top-screenOffsetY)/dpr;
+            if(flake.x>=left&&flake.x<=right&&previousY<=top+2&&flake.y>=top&&flake.y<top+18){
+              const targetPile=snowDepthRef.current.get(target.id)||{depth:0,seen:time};
+              targetPile.depth=Math.min(settings.accumulationDepth,targetPile.depth+flake.size*.42);
+              targetPile.seen=time;snowDepthRef.current.set(target.id,targetPile);landed=true;break;
+            }
+          }
+          if(landed||flake.life<=0||flake.y>height+24||flake.x< -30||flake.x>width+30){looseSnow.splice(i,1);continue;}
+          ctx.save();ctx.translate(flake.x,flake.y);ctx.rotate(flake.rotation);
+          ctx.globalAlpha=flake.alpha*(settings.opacity/100);
+          ctx.fillStyle="#f4fbff";ctx.shadowColor="rgba(225,244,255,.75)";ctx.shadowBlur=4;
+          ctx.beginPath();ctx.ellipse(0,0,flake.size*1.35,flake.size*.78,0,0,Math.PI*2);ctx.fill();ctx.restore();
+        }
       }
       if(settings.active&&settings.rainOnWindows&&(scene==="rain"||scene==="storm")){
         const dpr=Math.max(1,window.devicePixelRatio||1);
