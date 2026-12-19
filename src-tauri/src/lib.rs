@@ -159,6 +159,25 @@ fn restore_original_wallpaper(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn export_local_media(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let root = app.path().app_data_dir().map_err(|e| e.to_string())?
+        .canonicalize().map_err(|e| e.to_string())?;
+    let target = std::path::PathBuf::from(path).canonicalize().map_err(|e| e.to_string())?;
+    if !target.starts_with(&root) { return Err("Only Winterfall's own imported media can be exported".into()); }
+    let metadata = std::fs::metadata(&target).map_err(|e| e.to_string())?;
+    if metadata.len() > 100 * 1024 * 1024 { return Err("Media file exceeds the 100 MB backup limit".into()); }
+    let extension = target.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+    let mime = match extension.as_str() {
+        "jpg" | "jpeg" => "image/jpeg", "png" => "image/png", "bmp" => "image/bmp",
+        "mp3" => "audio/mpeg", "wav" => "audio/wav", "ogg" => "audio/ogg",
+        "m4a" | "aac" => "audio/mp4", "flac" => "audio/flac", "webm" => "audio/webm",
+        _ => return Err("Unsupported media type for backup".into()),
+    };
+    let bytes = std::fs::read(&target).map_err(|e| e.to_string())?;
+    Ok(format!("data:{};base64,{}", mime, base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+#[tauri::command]
 fn import_wallpaper(app: tauri::AppHandle, data_url: String) -> Result<String, String> {
     let (header, encoded) = data_url.split_once(',').ok_or("Invalid image data")?;
     let mime = header.strip_prefix("data:").and_then(|v| v.strip_suffix(";base64")).ok_or("Unsupported image data")?;
@@ -570,6 +589,8 @@ fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Strin
 pub fn run(){
  tauri::Builder::default()
  .plugin(tauri_plugin_opener::init())
+ .plugin(tauri_plugin_updater::Builder::new().build())
+ .plugin(tauri_plugin_process::init())
  .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None::<Vec<&str>>))
  .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {
    use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
@@ -578,7 +599,7 @@ pub fn run(){
      if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyP) { let _ = app.emit("winterfall://toggle-pause", ()); }
    }
  }).build())
- .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,ensure_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
+ .invoke_handler(tauri::generate_handler![app_ready,set_overlay_enabled,get_visible_windows,set_desktop_wallpaper,restore_original_wallpaper,import_wallpaper,import_audio,export_local_media,set_wallpaper_from_path,set_animated_wallpaper,get_animated_wallpaper_path,stop_animated_wallpaper,open_customization_window,open_feature_center,ensure_feature_center,get_power_status,get_system_metrics,get_monitors,refresh_display_windows,set_startup_enabled,set_interactive_objects_enabled,set_desktop_object_variant])
  .on_window_event(|window,event|{
    if window.label()=="main" || window.label()=="customization" || window.label()=="features" {
      if let WindowEvent::CloseRequested{api,..}=event { api.prevent_close();let _=window.hide(); }
