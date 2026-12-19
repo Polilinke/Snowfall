@@ -449,7 +449,7 @@ fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Resu
 
 #[tauri::command]
 fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: bool) -> Result<(), String> {
-    if !["firefly", "lantern", "snowglobe", "moon", "snowplough", "snowball", "snowman", "christmas-tree"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
+    if !["firefly", "lantern", "snowglobe", "moon", "snowplough", "snowball", "snowman", "christmas-tree", "frost-scraper"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
     let prefix = format!("interactive-object-{variant}-");
     let existing: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with(&prefix)).map(|(_, window)| window).collect();
     if !enabled { for window in existing { window.close().map_err(|e| e.to_string())?; } return Ok(()); }
@@ -460,9 +460,9 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
         let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
         let slot = match variant.as_str() {
             "firefly" => 0, "lantern" => 1, "snowglobe" => 2, "moon" => 3,
-            "snowplough" => 4, "snowball" => 5, "snowman" => 6, _ => 7,
+            "snowplough" => 4, "snowball" => 5, "snowman" => 6, "christmas-tree" => 7, _ => 8,
         };
-        let column_offset = if slot >= 4 { 310.0 } else { 180.0 };
+        let column_offset = if slot >= 4 { 440.0 } else { 180.0 };
         let vertical_offset = 96.0 + (slot % 4) as f64 * 142.0;
         WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?object=1&type={variant}").into()))
             .title(format!("Winterfall {variant}"))
