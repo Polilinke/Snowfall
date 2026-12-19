@@ -100,7 +100,7 @@ export default function Overlay(){
             state={depth:0,seen:time,lastLeft:win.left,lastTop:win.top,lastRight:win.right,lastBottom:win.bottom,
               lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:win.is_taskbar?"taskbar":"window"};
           }
-          const sampleDt=Math.max(.016,Math.min(.12,(time-state.lastSampleTime)/1000||.016));
+          const sampleDt=Math.max(.05,Math.min(.15,(time-state.lastSampleTime)/1000||.05));
           const dx=win.left-state.lastLeft,dy=win.top-state.lastTop;
           if(Math.abs(dx)+Math.abs(dy)>.5){
             const nextVx=dx/sampleDt,nextVy=dy/sampleDt;
