@@ -300,7 +300,6 @@ export default function Overlay(){
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
             let landed=false;
             for(const win of windowsRef.current){
-              if(win.is_taskbar)continue;
               const left=(win.left-monitorLeft)/dpr,right=(win.right-monitorLeft)/dpr,top=(win.top-monitorTop)/dpr;
               if(p.x>=left&&p.x<=right&&previousY<=top&&p.y>=top){
                 const state=snowDepthRef.current.get(win.id);
