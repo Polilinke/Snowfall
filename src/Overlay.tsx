@@ -86,12 +86,13 @@ export default function Overlay(){
         win.left<monitorRight&&win.right>monitorLeft&&win.top<monitorBottom&&win.bottom>monitorTop);
       if(fullscreen){snowDepthRef.current.clear();fallingSnowRef.current=[];raf=requestAnimationFrame(draw);return;}
       ctx.save();ctx.translate(offsetX,offsetY);
+      const monitorWindows=windowsRef.current.filter(win=>
+        win.right>monitorLeft&&win.left<monitorRight&&win.bottom>monitorTop&&win.top<monitorBottom
+      );
+      const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
+      let desktopState=snowDepthRef.current.get(0);
       if(scene==="snow"){
-        const visible=windowsRef.current;
         const liveIds=new Set<number>();
-        const monitorWindows=visible.filter(win=>
-          win.right>monitorLeft&&win.left<monitorRight&&win.bottom>monitorTop&&win.top<monitorBottom
-        );
         const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
 
         // Update surface movement and transfer snow into independent particles when it slips.
@@ -141,8 +142,6 @@ export default function Overlay(){
         }
 
         // The desktop's lower edge is a surface when the taskbar does not occupy it.
-        const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
-        let desktopState=snowDepthRef.current.get(0);
         if(!bottomTaskbar){
           if(!desktopState)desktopState={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:0,lastBottom:0,
             lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
