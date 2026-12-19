@@ -18,11 +18,11 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
     use std::mem::size_of;
     use windows_sys::Win32::Foundation::{BOOL, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute;
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, FindWindowW, GetMonitorInfoW, GetWindowLongW, GetWindowRect,
-        GetWindowThreadProcessId, GetWindowTextLengthW, GetWindowTextW, IsIconic,
-        IsWindowVisible, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        EnumWindows, FindWindowW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
+        GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible,
         GWL_EXSTYLE, GWL_STYLE, WS_CAPTION, WS_THICKFRAME, WS_EX_TOOLWINDOW,
     };
 
