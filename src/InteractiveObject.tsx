@@ -10,7 +10,8 @@ export default function InteractiveObject(){
  const activate=()=>{
   if(type==="snowman")setStage(v=>v>=3?1:v+1);
   else if(type==="snowball"||type==="snowplough"){setMotion(true);window.setTimeout(()=>setMotion(false),850);}
-  else if(type==="snowglobe"){setMotion(true);window.setTimeout(()=>setMotion(false),900);}\n  else if(type==="frost-scraper"){localStorage.setItem("winterfall-frost-cleared-until",String(Date.now()+45000));setMotion(true);window.setTimeout(()=>setMotion(false),500);}
+  else if(type==="snowglobe"){setMotion(true);window.setTimeout(()=>setMotion(false),900);}
+  else if(type==="frost-scraper"){localStorage.setItem("winterfall-frost-cleared-until",String(Date.now()+45000));setMotion(true);window.setTimeout(()=>setMotion(false),500);}
   else {setLit(v=>!v);setHue(v=>(v+1)%hues.length);}
  };
  const orb=(size:number)=> <span style={{position:"relative",display:"block",width:size,height:size,borderRadius:"50%",background:lit?"radial-gradient(circle at 35% 30%, #fff 0%, "+colour+" 28%, "+colour+"66 70%, transparent 100%)":"#334155",boxShadow:lit?"0 0 12px "+colour+", 0 0 28px "+colour+"aa, 0 0 54px "+colour+"55":"0 0 8px #64748b55",transition:"all 500ms ease"}}/>;
