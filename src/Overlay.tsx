@@ -86,12 +86,13 @@ export default function Overlay(){
         win.left<monitorRight&&win.right>monitorLeft&&win.top<monitorBottom&&win.bottom>monitorTop);
       if(fullscreen){snowDepthRef.current.clear();fallingSnowRef.current=[];raf=requestAnimationFrame(draw);return;}
       ctx.save();ctx.translate(offsetX,offsetY);
+      const monitorWindows=windowsRef.current.filter(win=>
+        win.right>monitorLeft&&win.left<monitorRight&&win.bottom>monitorTop&&win.top<monitorBottom
+      );
+      const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
+      let desktopState=snowDepthRef.current.get(0);
       if(scene==="snow"){
-        const visible=windowsRef.current;
         const liveIds=new Set<number>();
-        const monitorWindows=visible.filter(win=>
-          win.right>monitorLeft&&win.left<monitorRight&&win.bottom>monitorTop&&win.top<monitorBottom
-        );
         const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
 
         // Update surface movement and transfer snow into independent particles when it slips.
@@ -136,18 +137,14 @@ export default function Overlay(){
           }
           state.seen=time;
           state.kind=win.is_taskbar?"taskbar":"window";
-          if(settings.active&&intensity>0)state.depth=Math.min(settings.accumulationDepth,state.depth+dt*.32*(intensity/58));
-          else if(settings.melting&&state.depth>0)state.depth=Math.max(0,state.depth-dt*.22);
+          if((settings.melting||settings.fireplaceEnabled)&&state.depth>0)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.62:.22));
           snowDepthRef.current.set(win.id,state);
         }
 
         // The desktop's lower edge is a surface when the taskbar does not occupy it.
-        const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
-        let desktopState=snowDepthRef.current.get(0);
         if(!bottomTaskbar){
           if(!desktopState)desktopState={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:0,lastBottom:0,
             lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
-          if(settings.active&&intensity>0)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+dt*.20*(intensity/58));
           if((settings.melting||settings.fireplaceEnabled)&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*(settings.fireplaceEnabled?.62:.42));
           desktopState.seen=time;snowDepthRef.current.set(0,desktopState);liveIds.add(0);
         }else if(desktopState){desktopState.depth=0;}
@@ -298,8 +295,22 @@ export default function Overlay(){
       if(settings.active&&settings.animatedAtmosphere!==false&&intensity>0){
         if(scene==="snow"){
           for(const p of particles){
+            const previousY=p.y;
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
-            if(p.y>height+12)reset(p);
+            let landed=false;
+            for(const win of windowsRef.current){
+              const left=(win.left-monitorLeft)/dpr,right=(win.right-monitorLeft)/dpr,top=(win.top-monitorTop)/dpr;
+              if(p.x>=left&&p.x<=right&&previousY<=top&&p.y>=top){
+                const state=snowDepthRef.current.get(win.id);
+                if(state)state.depth=Math.min(settings.accumulationDepth,state.depth+Math.max(.10,p.size*.20));
+                landed=true;break;
+              }
+            }
+            if(!landed&&!bottomTaskbar&&previousY<=height&&p.y>=height){
+              if(desktopState)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+Math.max(.10,p.size*.16));
+              landed=true;
+            }
+            if(landed||p.y>height+12)reset(p);
             if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
             ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
             ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));ctx.fillStyle=particleColor;ctx.fill();ctx.globalAlpha=1;
