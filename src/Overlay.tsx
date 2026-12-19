@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 
-type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;monitorSettings:Record<number,{scene:string;intensity:number;particleColor:string;offsetX:number;offsetY:number}>;animatedAtmosphere:boolean;weatherTransitions:boolean;wallpaperTransition:string;overlayFpsCap:number};
-const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},monitorSettings:{},animatedAtmosphere:true,weatherTransitions:true,wallpaperTransition:"fade",overlayFpsCap:40};
+type Settings={active:boolean;scene:string;intensity:number;performance:string;particleColor:string;particleSize:number;particleSpeed:number;wind:number;opacity:number;accumulationDepth:number;melting:boolean;rainOnWindows:boolean;gravity:number;turbulence:number;brightness:number;particleDensity:number;monitorEnabled:Record<number,boolean>;monitorSettings:Record<number,{scene:string;intensity:number;particleColor:string;offsetX:number;offsetY:number}>;animatedAtmosphere:boolean;weatherTransitions:boolean;wallpaperTransition:string;overlayFpsCap:number;frostEnabled:boolean;frostIntensity:number;fireplaceEnabled:boolean;fairyLights:boolean;fairyLightColour:string};
+const defaults:Settings={active:true,scene:"snow",intensity:58,performance:"Balanced",particleColor:"#eaf6ff",particleSize:100,particleSpeed:100,wind:0,opacity:78,accumulationDepth:13,melting:false,rainOnWindows:false,gravity:100,turbulence:40,brightness:100,particleDensity:100,monitorEnabled:{},monitorSettings:{},animatedAtmosphere:true,weatherTransitions:true,wallpaperTransition:"fade",overlayFpsCap:40,frostEnabled:false,frostIntensity:45,fireplaceEnabled:false,fairyLights:false,fairyLightColour:"#f6d58a"};
 function readSettings():Settings{
   try{return {...defaults,...JSON.parse(localStorage.getItem("winterfall-settings")||"{}")};}
   catch{return defaults;}
@@ -14,7 +14,7 @@ type FallingSnow={x:number;y:number;vx:number;vy:number;size:number;alpha:number
 
 export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
-  const [settings,setSettings]=useState(readSettings);
+  const [settings,setSettings]=useState(readSettings);\n  const [frostClearUntil,setFrostClearUntil]=useState(()=>Number(localStorage.getItem("winterfall-frost-cleared-until")||0));
   const windowsRef=useRef<DesktopWindow[]>([]);
   const snowDepthRef=useRef(new Map<number,SnowSurfaceState>());
   const fallingSnowRef=useRef<FallingSnow[]>([]);
@@ -29,10 +29,10 @@ export default function Overlay(){
   useEffect(()=>{
     document.documentElement.classList.add("winterfall-overlay-mode");
     const sync=()=>setSettings(readSettings());
-    window.addEventListener("storage",sync);window.addEventListener("winterfall-settings-updated",sync);
+    const frostSync=(event:StorageEvent)=>{if(event.key==="winterfall-frost-cleared-until")setFrostClearUntil(Number(event.newValue||0));};\n    window.addEventListener("storage",sync);window.addEventListener("storage",frostSync);window.addEventListener("winterfall-settings-updated",sync);
     return ()=>{
       document.documentElement.classList.remove("winterfall-overlay-mode");
-      window.removeEventListener("storage",sync);window.removeEventListener("winterfall-settings-updated",sync);
+      window.removeEventListener("storage",sync);window.removeEventListener("storage",frostSync);window.removeEventListener("winterfall-settings-updated",sync);
     };
   },[]);
   useEffect(()=>{
@@ -146,7 +146,7 @@ export default function Overlay(){
           if(!desktopState)desktopState={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:0,lastBottom:0,
             lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
           if(settings.active&&intensity>0)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+dt*.20*(intensity/58));
-          else if(settings.melting&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*.22);
+          else if((settings.melting||settings.fireplaceEnabled)&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*(settings.fireplaceEnabled?.62:.22));
           desktopState.seen=time;snowDepthRef.current.set(0,desktopState);liveIds.add(0);
         }else if(desktopState){desktopState.depth=0;}
 
@@ -233,6 +233,47 @@ export default function Overlay(){
         ctx.globalAlpha=1;
         for(const [id,state] of snowDepthRef.current){
           if(id!==0&&!liveIds.has(id)&&time-state.seen>5000)snowDepthRef.current.delete(id);
+        }
+      }
+      // Phase 3: subtle frost on window glass, with a temporary clear state from the scraper object.
+      if(settings.active&&settings.frostEnabled&&time>frostClearUntil){
+        const strength=Math.max(.08,Math.min(1,(settings.frostIntensity||45)/100));
+        for(const win of windowsRef.current){
+          const left=Math.max(0,(win.left-monitorLeft)/dpr),right=Math.min(width,(win.right-monitorLeft)/dpr);
+          const top=Math.max(0,(win.top-monitorTop)/dpr),bottom=Math.min(height,(win.bottom-monitorTop)/dpr);
+          if(right-left<90||bottom-top<70)continue;
+          ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+          const edge=ctx.createLinearGradient(0,top,0,top+Math.min(105,(bottom-top)*.34));
+          edge.addColorStop(0,"rgba(220,244,255,"+(.20*strength)+")");edge.addColorStop(1,"rgba(220,244,255,0)");
+          ctx.fillStyle=edge;ctx.fillRect(left,top,right-left,Math.min(105,(bottom-top)*.34));
+          const side=ctx.createLinearGradient(left,0,left+Math.min(70,(right-left)*.18),0);
+          side.addColorStop(0,"rgba(225,245,255,"+(.13*strength)+")");side.addColorStop(1,"rgba(225,245,255,0)");
+          ctx.fillStyle=side;ctx.fillRect(left,top,Math.min(70,(right-left)*.18),bottom-top);
+          for(let n=0;n<Math.min(26,Math.floor((right-left)/35));n++){
+            const x=left+((n*67+win.id%31)%(Math.max(1,Math.floor(right-left))));
+            const y=top+((n*43+win.id%23)%Math.max(1,Math.floor(Math.min(92,bottom-top))));
+            ctx.beginPath();ctx.arc(x,y,1+(n%3),0,Math.PI*2);ctx.fillStyle="rgba(242,251,255,"+(.18*strength)+")";ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+      // Phase 3: warm fireplace glow at the bottom of each display.
+      if(settings.active&&settings.fireplaceEnabled){
+        const warm=ctx.createRadialGradient(width*.5,height+20,5,width*.5,height+20,Math.max(width*.7,240));
+        warm.addColorStop(0,"rgba(255,153,75,.16)");warm.addColorStop(1,"rgba(255,153,75,0)");
+        ctx.fillStyle=warm;ctx.fillRect(0,0,width,height);
+      }
+      // Phase 3: fairy lights follow the top edges of visible application windows.
+      if(settings.active&&settings.fairyLights){
+        for(const win of windowsRef.current){
+          const left=Math.max(0,(win.left-monitorLeft)/dpr),right=Math.min(width,(win.right-monitorLeft)/dpr);
+          const top=(win.top-monitorTop)/dpr;
+          if(right-left<100||top<0||top>height)continue;
+          ctx.save();ctx.strokeStyle="rgba(210,220,226,.55)";ctx.lineWidth=1.4;ctx.beginPath();
+          for(let x=left;x<=right;x+=18){const y=top+5+Math.sin((x-left)*.035)*3;if(x===left)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+          ctx.stroke();
+          for(let x=left+8;x<right;x+=28){const y=top+5+Math.sin((x-left)*.035)*3;ctx.beginPath();ctx.arc(x,y+5,2.7,0,Math.PI*2);ctx.fillStyle=settings.fairyLightColour||"#f6d58a";ctx.shadowColor=settings.fairyLightColour||"#f6d58a";ctx.shadowBlur=8;ctx.fill();}
+          ctx.restore();
         }
       }
       if(settings.active&&settings.rainOnWindows&&(scene==="rain"||scene==="storm")){
