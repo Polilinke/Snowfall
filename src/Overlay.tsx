@@ -358,6 +358,6 @@ export default function Overlay(){
     window.addEventListener("resize",resize);
     raf=requestAnimationFrame(draw);
     return ()=>{cancelAnimationFrame(raf);window.removeEventListener("resize",resize);};
-  },[settings]);
+  },[settings,frostClearUntil]);
   return <div className="overlay-root" aria-hidden="true"><canvas ref={canvasRef}/></div>;
 }
