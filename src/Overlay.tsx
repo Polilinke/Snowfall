@@ -113,13 +113,15 @@ export default function Overlay(){
               const release=shaking?Math.min(.72,.24+state.shakeEnergy/6500):Math.min(.58,.08+(speed-560)/2200);
               const released=state.depth*release;
               const count=Math.min(12,Math.max(1,Math.ceil(released*.8)));
-              const edgeX=nextVx>=0?win.left+5:win.right-5;
+              const surfaceLeft=(win.left-monitorLeft)/dpr,surfaceRight=(win.right-monitorLeft)/dpr;
+              const surfaceTop=(win.top-monitorTop)/dpr;
+              const edgeX=nextVx>=0?surfaceLeft+5:surfaceRight-5;
               for(let n=0;n<count&&fallingSnowRef.current.length<500;n++){
                 fallingSnowRef.current.push({
                   x:edgeX+randomBetween(-5,5),
-                  y:win.top-state.depth*randomBetween(.25,.8),
-                  vx:-nextVx*.20+randomBetween(-55,55),
-                  vy:randomBetween(28,95)+Math.abs(nextVy)*.08,
+                  y:surfaceTop-state.depth*randomBetween(.25,.8),
+                  vx:-nextVx*.20/dpr+randomBetween(-55,55),
+                  vy:randomBetween(28,95)+Math.abs(nextVy)*.08/dpr,
                   size:randomBetween(1.2,3.3),alpha:randomBetween(.58,.94),sourceId:win.id,age:0
                 });
               }
@@ -128,8 +130,9 @@ export default function Overlay(){
             }
             state.velocityX=nextVx;state.velocityY=nextVy;
             state.lastLeft=win.left;state.lastTop=win.top;state.lastRight=win.right;state.lastBottom=win.bottom;
+            state.lastSampleTime=time;
           }
-          state.lastSampleTime=time;state.seen=time;
+          state.seen=time;
           state.kind=win.is_taskbar?"taskbar":"window";
           if(settings.active&&intensity>0)state.depth=Math.min(settings.accumulationDepth,state.depth+dt*.32*(intensity/58));
           else if(settings.melting&&state.depth>0)state.depth=Math.max(0,state.depth-dt*.22);
@@ -155,7 +158,8 @@ export default function Overlay(){
           particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;
           let landing:{id:number;top:number}|null=null;
           for(const target of monitorWindows){
-            if(target.id===particle.sourceId||particle.x<target.left||particle.x>target.right)continue;
+            const targetLeft=(target.left-monitorLeft)/dpr,targetRight=(target.right-monitorLeft)/dpr;
+            if(target.id===particle.sourceId||particle.x<targetLeft||particle.x>targetRight)continue;
             const top=(target.top-monitorTop)/dpr;
             if(top>=previousY-1&&top<=particle.y+1&&(!landing||top<landing.top))landing={id:target.id,top};
           }
