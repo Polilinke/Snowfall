@@ -9,6 +9,8 @@ struct DesktopWindow {
     top: i32,
     right: i32,
     bottom: i32,
+    is_fullscreen: bool,
+    is_taskbar: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -16,11 +18,12 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
     use std::mem::size_of;
     use windows_sys::Win32::Foundation::{BOOL, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute;
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
+        EnumWindows, FindWindowW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
         GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible,
-        GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, GWL_STYLE, WS_CAPTION, WS_THICKFRAME, WS_EX_TOOLWINDOW,
     };
 
     unsafe extern "system" fn collect(hwnd: windows_sys::Win32::Foundation::HWND, data: LPARAM) -> BOOL {
@@ -70,19 +73,61 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
             return 1;
         }
 
+        // A maximized window normally leaves the taskbar work area visible.
+        // Only a borderless window covering the complete monitor is considered full-screen.
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut monitor_info: MONITORINFO = std::mem::zeroed();
+        monitor_info.cbSize = size_of::<MONITORINFO>() as u32;
+        let covers_monitor = !monitor.is_null()
+            && GetMonitorInfoW(monitor, &mut monitor_info) != 0
+            && rect.left <= monitor_info.rcMonitor.left + 2
+            && rect.top <= monitor_info.rcMonitor.top + 2
+            && rect.right >= monitor_info.rcMonitor.right - 2
+            && rect.bottom >= monitor_info.rcMonitor.bottom - 2;
+        let is_fullscreen = covers_monitor && (style & (WS_CAPTION | WS_THICKFRAME)) == 0;
+
         output.push(DesktopWindow {
             id: hwnd as usize as u64,
             left: rect.left,
             top: rect.top,
             right: rect.right,
             bottom: rect.bottom,
+            is_fullscreen,
+            is_taskbar: false,
         });
         1
     }
 
-    let mut windows = Vec::new();
+    let mut windows: Vec<DesktopWindow> = Vec::new();
     unsafe {
         EnumWindows(Some(collect), &mut windows as *mut Vec<DesktopWindow> as LPARAM);
+
+        // Treat the Windows taskbar as a separate horizontal surface.
+        // It is rendered only as a narrow snow ridge at its top edge.
+        for class_name in ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"] {
+            let class_wide: Vec<u16> = class_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let hwnd = FindWindowW(class_wide.as_ptr(), std::ptr::null());
+            if hwnd.is_null() || IsWindowVisible(hwnd) == 0 {
+                continue;
+            }
+            let id = hwnd as usize as u64;
+            if windows.iter().any(|window| window.id == id) {
+                continue;
+            }
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(hwnd, &mut rect) != 0 && rect.right > rect.left && rect.bottom > rect.top {
+                windows.push(DesktopWindow {
+                    id,
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                    is_fullscreen: false,
+                    is_taskbar: true,
+                });
+            }
+        }
     }
     windows
 }
