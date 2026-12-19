@@ -462,7 +462,7 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
             "firefly" => 0, "lantern" => 1, "snowglobe" => 2, "moon" => 3,
             "snowplough" => 4, "snowball" => 5, "snowman" => 6, "christmas-tree" => 7, _ => 8,
         };
-        let column_offset = if slot >= 4 { 440.0 } else { 180.0 };
+        let column_offset = if slot >= 8 { 570.0 } else if slot >= 4 { 440.0 } else { 180.0 };
         let vertical_offset = 96.0 + (slot % 4) as f64 * 142.0;
         WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?object=1&type={variant}").into()))
             .title(format!("Winterfall {variant}"))
