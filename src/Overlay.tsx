@@ -238,7 +238,7 @@ export default function Overlay(){
         }
       }
       // Phase 3: subtle frost on window glass, with a temporary clear state from the scraper object.
-      if(settings.active&&settings.frostEnabled&&time>frostClearUntil){
+      if(settings.active&&settings.frostEnabled&&Date.now()>frostClearUntil){
         const strength=Math.max(.08,Math.min(1,(settings.frostIntensity||45)/100));
         for(const win of windowsRef.current){
           const left=Math.max(0,(win.left-monitorLeft)/dpr),right=Math.min(width,(win.right-monitorLeft)/dpr);
