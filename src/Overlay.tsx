@@ -49,6 +49,7 @@ export default function Overlay(){
           if(reversedX||reversedY)shakeEnergy+=.78;
           let releaseCount=previous.releaseCount,releaseStrength=0,lastReleaseAt=previous.lastReleaseAt;
           if(speed>920&&now-lastReleaseAt>420){releaseCount++;releaseStrength=.24;lastReleaseAt=now;}
+          else if(speed>480&&now-lastReleaseAt>650){releaseCount++;releaseStrength=.12;lastReleaseAt=now;}
           if(shakeEnergy>=1.2&&now-lastReleaseAt>300){releaseCount++;releaseStrength=.72;lastReleaseAt=now;shakeEnergy*=.2;}
           motionRef.current.set(item.id,{vx,vy,speed,shakeEnergy,lastSample:now,lastSeen:now,releaseCount,releaseStrength,lastReleaseAt});
         }
@@ -58,7 +59,7 @@ export default function Overlay(){
       finally{refreshing=false;}
     };
     refresh();
-    const timer=window.setInterval(refresh,100);
+    const timer=window.setInterval(refresh,120);
     return ()=>{alive=false;window.clearInterval(timer)};
   },[]);
   useEffect(()=>{
