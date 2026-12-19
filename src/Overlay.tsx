@@ -20,7 +20,7 @@ export default function Overlay(){
     let alive=true;
     const refresh=()=>invoke<DesktopWindow[]>("get_visible_windows").then(items=>{if(alive)windowsRef.current=items}).catch(()=>{});
     refresh();
-    const timer=window.setInterval(refresh,900);
+    const timer=window.setInterval(refresh,50);
     return ()=>{alive=false;window.clearInterval(timer)};
   },[]);
   useEffect(()=>{
@@ -74,6 +74,13 @@ export default function Overlay(){
       const screenOffsetX=(window.screenX||0)*dpr;
       const screenOffsetY=(window.screenY||0)*dpr;
       if(settings.monitorEnabled?.[monitorIndex]===false){raf=requestAnimationFrame(draw);return;}
+      // Suppress the complete desktop effect while a real application occupies this monitor.
+      const monitorLeft=screenOffsetX,monitorTop=screenOffsetY;
+      const monitorRight=monitorLeft+width*dpr,monitorBottom=monitorTop+height*dpr;
+      const fullscreen=windowsRef.current.some(win=>win.id!==0&&
+        win.left<=monitorLeft+3&&win.top<=monitorTop+3&&
+        win.right>=monitorRight-3&&win.bottom>=monitorBottom-3);
+      if(fullscreen){snowDepthRef.current.clear();raf=requestAnimationFrame(draw);return;}
       ctx.save();ctx.translate(offsetX,offsetY);
       if(scene==="snow"){
         const dpr=Math.max(1,window.devicePixelRatio||1);
@@ -107,17 +114,35 @@ export default function Overlay(){
               const left=Math.max(0,a),right=Math.min(width,b);
               if(right-left<4)continue;
               const depth=pile.depth;
+              // Soft, irregular powder ridge with broad drifts and smaller wind-shaped lumps.
               ctx.beginPath();ctx.moveTo(left,y+1);
-              const steps=Math.max(2,Math.ceil((right-left)/42));
+              const steps=Math.max(4,Math.ceil((right-left)/12));
               for(let k=0;k<=steps;k++){
                 const x=left+(right-left)*k/steps;
-                const mound=Math.sin((x-left)*.075+win.id%17)*.22+.72+Math.sin((x-left)*.021+win.id%11)*.18;
-                ctx.lineTo(x,y-depth*Math.max(.15,mound));
+                const wave1=Math.sin(x*.035+win.id%31)*.18;
+                const wave2=Math.sin(x*.091+win.id%19)*.10;
+                const wave3=Math.sin(x*.014+win.id%13)*.16;
+                const mound=Math.max(.12,.66+wave1+wave2+wave3);
+                ctx.lineTo(x,y-depth*mound);
               }
               ctx.lineTo(right,y+1);ctx.closePath();
-              ctx.fillStyle="rgba(224,240,248,.88)";ctx.fill();
-              ctx.beginPath();ctx.moveTo(left,y-depth*.35);ctx.lineTo(right,y-depth*.35);
-              ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=1;ctx.stroke();
+              ctx.fillStyle="rgba(232,244,250,.94)";ctx.fill();
+              ctx.save();
+              ctx.globalAlpha=.38;
+              ctx.shadowColor="rgba(220,240,255,.8)";ctx.shadowBlur=4;
+              ctx.strokeStyle="rgba(255,255,255,.88)";ctx.lineWidth=1.2;
+              ctx.beginPath();ctx.moveTo(left,y-depth*.28);
+              ctx.quadraticCurveTo((left+right)/2,y-depth*.62,right,y-depth*.25);
+              ctx.stroke();ctx.restore();
+              // Tiny rounded powder clumps break up the unnaturally straight ridge.
+              for(let c=0;c<Math.min(36,Math.floor((right-left)/24));c++){
+                const seed=(c*73+(win.id%997)*17)%997;
+                const cx=left+(seed/997)*(right-left);
+                const cy=y-depth*(.48+((seed*13)%37)/100);
+                const radius=.7+((seed*7)%18)/10;
+                ctx.beginPath();ctx.ellipse(cx,cy,radius*1.45,radius*.72,0,0,Math.PI*2);
+                ctx.fillStyle="rgba(248,252,255,.62)";ctx.fill();
+              }
             }
           }
         }
