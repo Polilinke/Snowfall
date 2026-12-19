@@ -31,9 +31,6 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
 
         let mut process_id = 0u32;
         GetWindowThreadProcessId(hwnd, &mut process_id);
-        if process_id == GetCurrentProcessId() {
-            return 1;
-        }
 
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
         if style & WS_EX_TOOLWINDOW != 0 {
@@ -47,6 +44,19 @@ fn enumerate_desktop_windows() -> Vec<DesktopWindow> {
         let mut title = vec![0u16; (title_len + 1) as usize];
         let copied = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
         if copied <= 0 {
+            return 1;
+        }
+        let title_text = String::from_utf16_lossy(&title[..copied as usize]);
+        // Exclude Snowfall's transparent render surfaces, but allow its normal app windows
+        // to participate in the desktop-wide snow effect.
+        if process_id == GetCurrentProcessId()
+            && (title_text == "Winterfall Atmosphere"
+                || title_text.starts_with("Winterfall Frostlight")
+                || title_text.starts_with("Winterfall firefly")
+                || title_text.starts_with("Winterfall lantern")
+                || title_text.starts_with("Winterfall snowglobe")
+                || title_text.starts_with("Winterfall moon"))
+        {
             return 1;
         }
 
