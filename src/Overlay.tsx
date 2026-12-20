@@ -11,6 +11,7 @@ type Particle={x:number;y:number;size:number;speed:number;drift:number;alpha:num
 type DesktopWindow={id:number;left:number;top:number;right:number;bottom:number;is_fullscreen:boolean;is_taskbar:boolean};
 type SnowSurfaceState={depth:number;seen:number;lastLeft:number;lastTop:number;lastRight:number;lastBottom:number;lastSampleTime:number;velocityX:number;velocityY:number;shakeEnergy:number;kind:"window"|"taskbar"|"desktop"};
 type FallingSnow={x:number;y:number;vx:number;vy:number;size:number;alpha:number;sourceId:number;age:number};
+type SeasonalSurface={rain:number;leaves:number;seen:number};
 
 export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
@@ -20,6 +21,7 @@ export default function Overlay(){
   const windowsRef=useRef<DesktopWindow[]>([]);
   const snowDepthRef=useRef(new Map<number,SnowSurfaceState>());
   const fallingSnowRef=useRef<FallingSnow[]>([]);
+  const seasonalSurfaceRef=useRef(new Map<number,SeasonalSurface>());
   const monitorIndex=Number(new URLSearchParams(window.location.search).get("monitor")||0);
   useEffect(()=>{
     let alive=true;
@@ -85,7 +87,7 @@ export default function Overlay(){
       const monitorRight=monitorLeft+width*dpr,monitorBottom=monitorTop+height*dpr;
       const fullscreen=windowsRef.current.some(win=>win.is_fullscreen&&
         win.left<monitorRight&&win.right>monitorLeft&&win.top<monitorBottom&&win.bottom>monitorTop);
-      if(fullscreen){snowDepthRef.current.clear();fallingSnowRef.current=[];raf=requestAnimationFrame(draw);return;}
+      if(fullscreen){snowDepthRef.current.clear();fallingSnowRef.current=[];seasonalSurfaceRef.current.clear();raf=requestAnimationFrame(draw);return;}
       ctx.save();ctx.translate(offsetX,offsetY);
       const monitorWindows=windowsRef.current.filter(win=>
         win.right>monitorLeft&&win.left<monitorRight&&win.bottom>monitorTop&&win.top<monitorBottom
@@ -279,8 +281,8 @@ export default function Overlay(){
       if(settings.active&&settings.rainOnWindows&&(scene==="rain"||scene==="storm")){
         const dpr=Math.max(1,window.devicePixelRatio||1);
         for(const win of windowsRef.current){
-          const left=Math.max(0,win.left/dpr),right=Math.min(width,win.right/dpr);
-          const top=Math.max(0,win.top/dpr),bottom=Math.min(height,win.bottom/dpr);
+          const left=Math.max(0,(win.left-monitorLeft)/dpr),right=Math.min(width,(win.right-monitorLeft)/dpr);
+          const top=Math.max(0,(win.top-monitorTop)/dpr),bottom=Math.min(height,(win.bottom-monitorTop)/dpr);
           if(right-left<80||bottom-top<80)continue;
           ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
           for(let k=0;k<18;k++){
@@ -324,17 +326,72 @@ export default function Overlay(){
           }
         }
         if(scene==="rain"||scene==="storm"){
+          const surfaces=monitorWindows.filter(win=>win.is_taskbar).map(win=>({
+            id:win.id,left:(win.left-monitorLeft)/dpr,right:(win.right-monitorLeft)/dpr,y:(win.top-monitorTop)/dpr
+          }));
+          if(!bottomTaskbar)surfaces.push({id:0,left:0,right:width,y:height-1});
+          for(const surface of surfaces){
+            let state=seasonalSurfaceRef.current.get(surface.id);
+            if(!state){state={rain:0,leaves:0,seen:time};seasonalSurfaceRef.current.set(surface.id,state);}
+            state.rain=Math.max(0,state.rain-dt*.012);state.seen=time;
+          }
           for(const p of particles){
+            const previousY=p.y;
             p.y+=p.speed*dt;p.x+=(p.drift-45)*dt;
-            if(p.y>height+30)reset(p);
+            let hit=false;
+            for(const surface of surfaces){
+              if(p.x>=surface.left&&p.x<=surface.right&&previousY<=surface.y&&p.y>=surface.y){
+                const state=seasonalSurfaceRef.current.get(surface.id);
+                if(state)state.rain=Math.min(9,state.rain+.12+p.size*.12);
+                hit=true;break;
+              }
+            }
+            if(hit||p.y>height+30)reset(p);
             ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-5,p.y+p.length);
             ctx.globalAlpha=p.alpha*(settings.opacity/100);ctx.strokeStyle=particleColor;ctx.lineWidth=p.size*.75;ctx.stroke();ctx.globalAlpha=1;
           }
+          // Shallow reflective water gathers along the real taskbar edge or desktop edge.
+          for(const surface of surfaces){
+            const state=seasonalSurfaceRef.current.get(surface.id);if(!state||state.rain<.08)continue;
+            const depth=Math.min(5,state.rain*.58),span=surface.right-surface.left;
+            const gradient=ctx.createLinearGradient(0,surface.y-depth,0,surface.y+2);
+            gradient.addColorStop(0,"rgba(95,165,190,.05)");gradient.addColorStop(.55,"rgba(66,132,160,"+Math.min(.34,.08+state.rain*.025)+")");gradient.addColorStop(1,"rgba(25,65,87,.12)");
+            ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(surface.left,surface.y);ctx.lineTo(surface.left,surface.y-depth*.35);
+            ctx.quadraticCurveTo(surface.left+span*.25,surface.y-depth,surface.left+span*.5,surface.y-depth*.48);
+            ctx.quadraticCurveTo(surface.left+span*.76,surface.y-depth*.95,surface.right,surface.y-depth*.28);
+            ctx.lineTo(surface.right,surface.y+1);ctx.closePath();ctx.fill();
+            for(let ripple=0;ripple<Math.min(5,Math.floor(state.rain));ripple++){
+              const x=surface.left+((ripple*137+surface.id*19+Math.floor(time/180)*3)%(Math.max(1,span)));
+              const y=surface.y-depth*(.25+((ripple*17)%50)/100);
+              ctx.beginPath();ctx.ellipse(x,y,2.5+(ripple%2)*2,.7,0,0,Math.PI*2);
+              ctx.strokeStyle="rgba(190,229,242,.42)";ctx.lineWidth=.7;ctx.stroke();
+            }
+          }
         }
         if(scene==="autumn"||scene==="cherry"){
+          const surfaces=scene==="autumn"?monitorWindows.filter(win=>win.is_taskbar).map(win=>({
+            id:win.id,left:(win.left-monitorLeft)/dpr,right:(win.right-monitorLeft)/dpr,y:(win.top-monitorTop)/dpr
+          })):[];
+          if(scene==="autumn"&&!bottomTaskbar)surfaces.push({id:0,left:0,right:width,y:height-1});
+          for(const surface of surfaces){
+            let state=seasonalSurfaceRef.current.get(surface.id);
+            if(!state){state={rain:0,leaves:0,seen:time};seasonalSurfaceRef.current.set(surface.id,state);}
+            state.seen=time;
+          }
           for(const p of particles){
+            const previousY=p.y;
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/900+p.phase)*24)*dt;p.rotation+=p.spin*dt;
-            if(p.y>height+20)reset(p);
+            let landed=false;
+            if(scene==="autumn"){
+              for(const surface of surfaces){
+                if(p.x>=surface.left&&p.x<=surface.right&&previousY<=surface.y&&p.y>=surface.y){
+                  const state=seasonalSurfaceRef.current.get(surface.id);
+                  if(state)state.leaves=Math.min(12,state.leaves+.22+p.size*.07);
+                  landed=true;break;
+                }
+              }
+            }
+            if(landed||p.y>height+20)reset(p);
             if(p.x<-20)p.x=width+12;if(p.x>width+20)p.x=-12;
             ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);
             ctx.fillStyle=scene==="autumn"?"rgba(220,143,70,"+(p.alpha*settings.opacity*settings.brightness/10000)+")":"rgba(246,178,197,"+(p.alpha*settings.opacity*settings.brightness/10000)+")";
@@ -342,6 +399,22 @@ export default function Overlay(){
             if(scene==="autumn"){ctx.ellipse(0,0,p.size*1.7,p.size*.8,0,0,Math.PI*2);}
             else{ctx.moveTo(0,-p.size);ctx.bezierCurveTo(p.size*2,-p.size*1.8,p.size*2.3,p.size,0,p.size*1.5);ctx.bezierCurveTo(-p.size*2.3,p.size,-p.size*2,-p.size*1.8,0,-p.size);}
             ctx.fill();ctx.restore();
+          }
+          // Layered leaf litter builds up in little drifts on the taskbar, not at an arbitrary screen line.
+          if(scene==="autumn"){
+            for(const surface of surfaces){
+              const state=seasonalSurfaceRef.current.get(surface.id);if(!state||state.leaves<.1)continue;
+              const countLeaves=Math.min(72,Math.ceil(state.leaves*5)),span=surface.right-surface.left;
+              for(let leaf=0;leaf<countLeaves;leaf++){
+                const seed=(leaf*137+surface.id*31)%997;
+                const x=surface.left+(seed/997)*span;
+                const y=surface.y-1-((leaf*19)%Math.max(2,Math.ceil(Math.min(7,state.leaves))));
+                ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(leaf*8.7)*.7);
+                ctx.fillStyle=["#b85e32","#d58a3e","#e2ad55","#874b32","#c97736"][leaf%5];
+                ctx.beginPath();ctx.ellipse(0,0,2.1+(leaf%3)*.65,1.15,0,0,Math.PI*2);ctx.fill();
+                ctx.strokeStyle="rgba(255,221,164,.42)";ctx.lineWidth=.45;ctx.beginPath();ctx.moveTo(-1.4,0);ctx.lineTo(1.4,0);ctx.stroke();ctx.restore();
+              }
+            }
           }
         }
         if(scene==="meadow"){
