@@ -475,6 +475,31 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
 }
 
 #[tauri::command]
+#[cfg(target_os = "windows")]
+fn overlay_work_area(monitor: &tauri::Monitor) -> (i32, i32, u32, u32) {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    let position = monitor.position();
+    let scale = monitor.scale_factor();
+    let point = POINT { x: position.x, y: position.y };
+    let handle = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+    let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+    if !handle.is_null() && unsafe { GetMonitorInfoW(handle, &mut info) } != 0 {
+        let r = info.rcWork;
+        return (r.left, r.top, (r.right-r.left).max(1) as u32, (r.bottom-r.top).max(1) as u32);
+    }
+    let size = monitor.size();
+    (position.x, position.y, size.width, size.height)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn overlay_work_area(monitor: &tauri::Monitor) -> (i32, i32, u32, u32) {
+    let position = monitor.position();
+    let size = monitor.size();
+    (position.x, position.y, size.width, size.height)
+}
+
 fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let current: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("overlay-")).collect();
@@ -483,17 +508,18 @@ fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, St
     let show_overlays = current.is_empty() || current.iter().any(|(_, window)| window.is_visible().unwrap_or(false));
     for (index, monitor) in monitors.iter().enumerate() {
         let label = format!("overlay-{index}");
-        let position = monitor.position();
-        let size = monitor.size();
         let scale = monitor.scale_factor();
+        // Restrict the atmosphere window to the monitor work area. This leaves
+        // the Windows taskbar outside the overlay's native window bounds.
+        let (work_x, work_y, work_width, work_height) = overlay_work_area(monitor);
         if let Some(window) = app.get_webview_window(&label) {
-            window.set_position(tauri::LogicalPosition::new(position.x as f64 / scale, position.y as f64 / scale)).map_err(|e| e.to_string())?;
-            window.set_size(tauri::LogicalSize::new(size.width as f64 / scale, size.height as f64 / scale)).map_err(|e| e.to_string())?;
+            window.set_position(tauri::LogicalPosition::new(work_x as f64 / scale, work_y as f64 / scale)).map_err(|e| e.to_string())?;
+            window.set_size(tauri::LogicalSize::new(work_width as f64 / scale, work_height as f64 / scale)).map_err(|e| e.to_string())?;
         } else {
             let overlay = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?overlay=1&monitor={index}").into()))
                 .title("Winterfall Atmosphere")
-                .position(position.x as f64 / scale, position.y as f64 / scale)
-                .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+                .position(work_x as f64 / scale, work_y as f64 / scale)
+                .inner_size(work_width as f64 / scale, work_height as f64 / scale)
                 .transparent(true).no_redirection_bitmap(true).decorations(false).shadow(false)
                 .always_on_top(true).skip_taskbar(true).focused(false).visible(false).resizable(false)
                 .build().map_err(|e| e.to_string())?;
