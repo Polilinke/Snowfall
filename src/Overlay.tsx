@@ -16,6 +16,7 @@ export default function Overlay(){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [settings,setSettings]=useState(readSettings);
   const [frostClearUntil,setFrostClearUntil]=useState(()=>Number(localStorage.getItem("winterfall-frost-cleared-until")||0));
+  const ploughStampRef=useRef(Number(localStorage.getItem("winterfall-snowplough-pass")||0));
   const windowsRef=useRef<DesktopWindow[]>([]);
   const snowDepthRef=useRef(new Map<number,SnowSurfaceState>());
   const fallingSnowRef=useRef<FallingSnow[]>([]);
@@ -30,7 +31,7 @@ export default function Overlay(){
   useEffect(()=>{
     document.documentElement.classList.add("winterfall-overlay-mode");
     const sync=()=>setSettings(readSettings());
-    const frostSync=(event:StorageEvent)=>{if(event.key==="winterfall-frost-cleared-until")setFrostClearUntil(Number(event.newValue||0));};
+    const frostSync=(event:StorageEvent)=>{if(event.key==="winterfall-frost-cleared-until")setFrostClearUntil(Number(event.newValue||0));if(event.key==="winterfall-snowplough-pass"){const stamp=Number(event.newValue||0);if(stamp>ploughStampRef.current){ploughStampRef.current=stamp;for(const state of snowDepthRef.current.values()){if(state.kind==="taskbar"||state.kind==="desktop")state.depth=0;}}}};
     window.addEventListener("storage",sync);window.addEventListener("storage",frostSync);window.addEventListener("winterfall-settings-updated",sync);
     return ()=>{
       document.documentElement.classList.remove("winterfall-overlay-mode");
