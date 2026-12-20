@@ -624,13 +624,20 @@ fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
 fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    // Reconcile monitor overlays before changing visibility. This makes the command
+    // self-healing if the main window requests activation before overlay windows
+    // have finished being created, or after a display configuration change.
+    refresh_display_windows(app.clone())?;
     let overlays: Vec<_> = app.webview_windows().into_iter()
         .filter(|(label, _)| label.starts_with("overlay-"))
         .map(|(_, window)| window).collect();
-    if overlays.is_empty() { return Err("Desktop overlays are unavailable".into()); }
+    if overlays.is_empty() { return Err("No desktop overlay windows could be created".into()); }
     for window in overlays {
-        if enabled { window.show().map_err(|e| e.to_string())?; }
-        else { window.hide().map_err(|e| e.to_string())?; }
+        if enabled {
+            window.show().map_err(|e| format!("Could not show desktop overlay: {e}"))?;
+        } else {
+            window.hide().map_err(|e| format!("Could not hide desktop overlay: {e}"))?;
+        }
     }
     Ok(())
 }
