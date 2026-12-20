@@ -674,7 +674,7 @@ pub fn run(){
     .position(position.x as f64 / scale, position.y as f64 / scale)
     .inner_size(size.width as f64 / scale, size.height as f64 / scale)
     .transparent(true).no_redirection_bitmap(true).decorations(false).shadow(false)
-    .always_on_top(true).skip_taskbar(true).focused(false).visible(false).resizable(false).build()?;
+    .always_on_top(true).skip_taskbar(true).focused(false).visible(true).resizable(false).build()?;
    overlay.set_ignore_cursor_events(true)?;
   }
 
