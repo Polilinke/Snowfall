@@ -60,9 +60,9 @@ export default function Overlay(){
     const random=(min:number,max:number)=>min+Math.random()*(max-min);
     const makeParticle=(scatter:boolean):Particle=>({
       x:random(0,width),y:scatter?random(0,height):random(-50,-8),
-      size:random(1,scene==="rain"||scene==="storm"?2.4:3.2)*(settings.particleSize/100),
-      speed:(scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):random(15,52))*(settings.particleSpeed/100)*(settings.gravity/100),
-      drift:random(-18,18)+(settings.wind/3)+(random(-1,1)*(settings.turbulence/10)),alpha:random(.22,.78),phase:random(0,Math.PI*2),
+      size:random(scene==="snow"?.65:1,scene==="snow"?2.65:scene==="rain"||scene==="storm"?2.4:3.2)*(settings.particleSize/100),
+      speed:(scene==="rain"||scene==="storm"?random(520,900):scene==="mist"?random(5,18):scene==="snow"?random(17, 62):random(15,52))*(settings.particleSpeed/100)*(settings.gravity/100),
+      drift:random(-10,10)+(settings.wind/2)+(random(-1,1)*(settings.turbulence/8)),alpha:random(.28,.82),phase:random(0,Math.PI*2),
       rotation:random(0,Math.PI*2),spin:random(-1.8,1.8),length:random(9,22)
     });
     const resize=()=>{
@@ -173,17 +173,33 @@ export default function Overlay(){
 
         const ridge=(left:number,right:number,y:number,depth:number,seed:number)=>{
           if(right-left<5||depth<.2)return;
+          const steps=Math.max(8,Math.ceil((right-left)/5));
           ctx.beginPath();ctx.moveTo(left,y+1);
-          const steps=Math.max(5,Math.ceil((right-left)/9));
           for(let k=0;k<=steps;k++){
             const x=left+(right-left)*k/steps;
-            const wave=Math.sin(x*.027+seed)*.18+Math.sin(x*.073+seed*.7)*.11+Math.sin(x*.011+seed*.3)*.09;
-            ctx.lineTo(x,y-depth*Math.max(.28,.72+wave));
+            const broad=Math.sin(x*.012+seed)*.22+Math.sin(x*.031+seed*.7)*.13;
+            const grain=Math.sin(x*.19+seed*2.1)*.045;
+            const mound=Math.max(.16,.68+broad+grain);
+            ctx.lineTo(x,y-depth*mound);
           }
           ctx.lineTo(right,y+1);ctx.closePath();
-          ctx.fillStyle="rgba(235,245,251,.94)";ctx.fill();
-          ctx.strokeStyle="rgba(255,255,255,.88)";ctx.lineWidth=1;ctx.beginPath();
-          ctx.moveTo(left,y-depth*.25);ctx.quadraticCurveTo((left+right)/2,y-depth*.62,right,y-depth*.22);ctx.stroke();
+          const snow=ctx.createLinearGradient(0,y-depth,0,y+2);
+          snow.addColorStop(0,"rgba(255,255,255,.99)");
+          snow.addColorStop(.32,"rgba(239,248,253,.96)");
+          snow.addColorStop(1,"rgba(196,216,229,.78)");
+          ctx.fillStyle=snow;ctx.shadowColor="rgba(4,15,25,.24)";ctx.shadowBlur=3;ctx.shadowOffsetY=1;ctx.fill();
+          ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+          ctx.strokeStyle="rgba(255,255,255,.94)";ctx.lineWidth=Math.min(1.5,.55+depth*.035);
+          ctx.beginPath();ctx.moveTo(left,y-depth*.45);
+          ctx.bezierCurveTo(left+(right-left)*.22,y-depth*.88,left+(right-left)*.7,y-depth*.8,right,y-depth*.42);ctx.stroke();
+          // Fine icy grains catch light along the uneven ridge.
+          ctx.fillStyle="rgba(255,255,255,.58)";
+          for(let k=0;k<Math.min(90,Math.floor((right-left)/7));k++){
+            const x=left+((k*47+seed*13)%(Math.max(1,Math.floor(right-left))));
+            const yy=y-depth*(.35+((k*29)%50)/100);
+            ctx.globalAlpha=.25+(k%4)*.1;ctx.fillRect(x,yy,.7+(k%2)*.45,.7);
+          }
+          ctx.globalAlpha=1;
         };
         // Clip each edge where another visible window covers it.
         for(let i=0;i<surfaces.length;i++){
@@ -205,7 +221,11 @@ export default function Overlay(){
         const desktop=snowDepthRef.current.get(0);
         if(!bottomTaskbar&&desktop)ridge(0,width,height-1,Math.min(5,desktop.depth),7919);
         for(const p of falling){
-          ctx.globalAlpha=p.alpha;ctx.fillStyle="#f5faff";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
+          ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.age*1.8);
+          ctx.globalAlpha=p.alpha;ctx.fillStyle="#f8fcff";
+          ctx.shadowColor="rgba(220,242,255,.8)";ctx.shadowBlur=3;
+          ctx.beginPath();ctx.ellipse(0,0,p.size*1.25,p.size*.72,0,0,Math.PI*2);ctx.fill();
+          ctx.restore();
         }
         ctx.globalAlpha=1;
         for(const p of particles){
@@ -226,9 +246,25 @@ export default function Overlay(){
           }
           if(landed||p.y>height+12)reset(p);
           if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
-          ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-          ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));
-          ctx.fillStyle=particleColor;ctx.fill();ctx.globalAlpha=1;
+          const visibility=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));
+          ctx.save();ctx.translate(p.x,p.y);
+          const sway=Math.sin(time/720+p.phase)*.22;
+          ctx.rotate(p.rotation+sway);
+          ctx.globalAlpha=visibility;
+          ctx.fillStyle=particleColor;
+          if(p.size<1.05){
+            ctx.beginPath();ctx.arc(0,0,p.size*.72,0,Math.PI*2);ctx.fill();
+          }else{
+            ctx.shadowColor="rgba(225,243,255,.72)";ctx.shadowBlur=p.size*2.1;
+            ctx.beginPath();ctx.ellipse(0,0,p.size*.82,p.size*.62,0,0,Math.PI*2);ctx.fill();
+            ctx.shadowBlur=0;
+            ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=Math.max(.35,p.size*.19);
+            ctx.beginPath();ctx.moveTo(-p.size*.72,0);ctx.lineTo(p.size*.72,0);
+            ctx.moveTo(0,-p.size*.68);ctx.lineTo(0,p.size*.68);
+            if(p.size>1.8){ctx.moveTo(-p.size*.48,-p.size*.42);ctx.lineTo(p.size*.48,p.size*.42);ctx.moveTo(-p.size*.48,p.size*.42);ctx.lineTo(p.size*.48,-p.size*.42);}
+            ctx.stroke();
+          }
+          ctx.restore();ctx.globalAlpha=1;
         }
         for(const [id,state] of snowDepthRef.current){
           if(id!==0&&!live.has(id)&&time-state.seen>1800)snowDepthRef.current.delete(id);
@@ -293,35 +329,6 @@ export default function Overlay(){
         }
       }
       if(settings.active&&settings.animatedAtmosphere!==false&&intensity>0){
-        if(scene==="snow"){
-          for(const p of particles){
-            const previousY=p.y;
-            p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
-            let landed=false;
-            // Deposit flakes on the first real horizontal surface they cross, including the taskbar top.
-            let landingTop=Infinity;
-            for(const win of monitorWindows){
-              const left=(win.left-monitorLeft)/dpr,right=(win.right-monitorLeft)/dpr;
-              const top=(win.top-monitorTop)/dpr;
-              const state=snowDepthRef.current.get(win.id);
-              if(!state||p.x<left||p.x>right)continue;
-              const surfaceY=top-Math.min(state.depth,win.is_taskbar?6:state.depth);
-              if(previousY<=surfaceY+1&&p.y>=surfaceY-1&&surfaceY<landingTop){
-                landingTop=surfaceY;
-                state.depth=Math.min(settings.accumulationDepth,state.depth+(win.is_taskbar?Math.max(.22,p.size*.34):Math.max(.16,p.size*.28)));
-                landed=true;
-              }
-            }
-            if(!landed&&!bottomTaskbar&&previousY<=height&&p.y>=height){
-              if(desktopState)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+Math.max(.18,p.size*.24));
-              landed=true;
-            }
-            if(landed||p.y>height+12)reset(p);
-            if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
-            ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-            ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));ctx.fillStyle=particleColor;ctx.fill();ctx.globalAlpha=1;
-          }
-        }
         if(scene==="rain"||scene==="storm"){
           const surfaces=monitorWindows.filter(win=>win.is_taskbar).map(win=>({
             id:win.id,left:(win.left-monitorLeft)/dpr,right:(win.right-monitorLeft)/dpr,y:(win.top-monitorTop)/dpr
