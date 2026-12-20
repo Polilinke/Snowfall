@@ -95,146 +95,143 @@ export default function Overlay(){
       const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
       let desktopState=snowDepthRef.current.get(0);
       if(scene==="snow"){
-        const liveIds=new Set<number>();
-        const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
-
-        // Update surface movement and transfer snow into independent particles when it slips.
-        for(const win of monitorWindows){
-          liveIds.add(win.id);
-          let state=snowDepthRef.current.get(win.id);
+        // Snow engine v2: each horizontal surface owns a stable snow depth.
+        // Flakes collide with the top of the accumulated layer, not the raw window edge.
+        const live = new Set<number>();
+        const randomBetween = (a:number,b:number)=>a+Math.random()*(b-a);
+        const surfaces = monitorWindows.map(win=>({
+          id:win.id,
+          left:(win.left-monitorLeft)/dpr,
+          right:(win.right-monitorLeft)/dpr,
+          top:(win.top-monitorTop)/dpr,
+          taskbar:win.is_taskbar,
+          win
+        })).filter(s=>s.right>0&&s.left<width&&s.top>=0&&s.top<=height)
+          .sort((a,b)=>a.top-b.top);
+        for(const surface of surfaces){
+          live.add(surface.id);
+          let state=snowDepthRef.current.get(surface.id);
           if(!state){
-            state={depth:0,seen:time,lastLeft:win.left,lastTop:win.top,lastRight:win.right,lastBottom:win.bottom,
-              lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:win.is_taskbar?"taskbar":"window"};
+            state={depth:0,seen:time,lastLeft:surface.win.left,lastTop:surface.win.top,lastRight:surface.win.right,lastBottom:surface.win.bottom,
+              lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:surface.taskbar?"taskbar":"window"};
           }
-          const sampleDt=Math.max(.05,Math.min(.15,(time-state.lastSampleTime)/1000||.05));
-          const dx=win.left-state.lastLeft,dy=win.top-state.lastTop;
-          if(Math.abs(dx)+Math.abs(dy)>.5){
-            const nextVx=dx/sampleDt,nextVy=dy/sampleDt;
-            const speed=Math.hypot(nextVx,nextVy);
-            const acceleration=Math.hypot(nextVx-state.velocityX,nextVy-state.velocityY)/sampleDt;
-            const reversed=nextVx*state.velocityX < -18000 || nextVy*state.velocityY < -18000;
-            state.shakeEnergy=Math.max(0,state.shakeEnergy*.72+Math.max(0,acceleration-1600)*sampleDt);
-            const shaking=reversed&&speed>150 || state.shakeEnergy>850;
-            if(state.depth>.35&&(speed>145||shaking)){
-              const release=shaking?Math.min(.92,.42+state.shakeEnergy/5200):Math.min(.82,.22+(speed-145)/1500);
-              const released=state.depth*release;
-              const count=Math.min(18,Math.max(2,Math.ceil(released*1.15)));
-              const surfaceLeft=(win.left-monitorLeft)/dpr,surfaceRight=(win.right-monitorLeft)/dpr;
-              const surfaceTop=(win.top-monitorTop)/dpr;
-              const edgeX=nextVx>=0?surfaceLeft+5:surfaceRight-5;
-              for(let n=0;n<count&&fallingSnowRef.current.length<500;n++){
-                fallingSnowRef.current.push({
-                  x:edgeX+randomBetween(-5,5),
-                  y:surfaceTop-state.depth*randomBetween(.25,.8),
-                  vx:-nextVx*.20/dpr+randomBetween(-55,55),
-                  vy:randomBetween(28,95)+Math.abs(nextVy)*.08/dpr,
-                  size:randomBetween(1.2,3.3),alpha:randomBetween(.58,.94),sourceId:win.id,age:0
-                });
-              }
-              state.depth=Math.max(0,state.depth-released);
-              state.shakeEnergy*=.25;
+          const elapsed=Math.max(.025,Math.min(.2,(time-state.lastSampleTime)/1000||.05));
+          const dx=surface.win.left-state.lastLeft,dy=surface.win.top-state.lastTop;
+          const vx=dx/elapsed,vy=dy/elapsed,speed=Math.hypot(vx,vy);
+          const acceleration=Math.hypot(vx-state.velocityX,vy-state.velocityY)/elapsed;
+          state.shakeEnergy=Math.max(0,state.shakeEnergy*.82+Math.max(0,acceleration-900)*elapsed);
+          const shake=state.shakeEnergy>650&&speed>85;
+          if(state.depth>0.8&&(speed>180||shake)){
+            const fraction=shake?.72:Math.min(.58,.18+(speed-180)/1500);
+            const amount=state.depth*fraction;
+            const pieces=Math.min(24,Math.max(3,Math.ceil(amount*1.6)));
+            for(let n=0;n<pieces&&fallingSnowRef.current.length<360;n++){
+              fallingSnowRef.current.push({
+                x:randomBetween(surface.left,surface.right),
+                y:surface.top-state.depth*randomBetween(.35,.95),
+                vx:-vx*.16/dpr+randomBetween(-38,38),
+                vy:randomBetween(35,115)+Math.abs(vy)*.05/dpr,
+                size:randomBetween(1.1,2.8),alpha:randomBetween(.55,.9),sourceId:surface.id,age:0
+              });
             }
-            state.velocityX=nextVx;state.velocityY=nextVy;
-            state.lastLeft=win.left;state.lastTop=win.top;state.lastRight=win.right;state.lastBottom=win.bottom;
-            state.lastSampleTime=time;
+            state.depth=Math.max(0,state.depth-amount);
+            state.shakeEnergy*=.2;
           }
-          state.seen=time;
-          state.kind=win.is_taskbar?"taskbar":"window";
-          if((settings.melting||settings.fireplaceEnabled)&&state.depth>0)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.62:.22));
-          snowDepthRef.current.set(win.id,state);
+          state.velocityX=vx;state.velocityY=vy;state.lastLeft=surface.win.left;state.lastTop=surface.win.top;
+          state.lastRight=surface.win.right;state.lastBottom=surface.win.bottom;state.lastSampleTime=time;state.seen=time;
+          state.kind=surface.taskbar?"taskbar":"window";
+          if(settings.melting||settings.fireplaceEnabled)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.48:.12));
+          snowDepthRef.current.set(surface.id,state);
         }
-
-        // The desktop's lower edge is a surface when the taskbar does not occupy it.
         if(!bottomTaskbar){
-          if(!desktopState)desktopState={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:0,lastBottom:0,
-            lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
-          if((settings.melting||settings.fireplaceEnabled)&&desktopState.depth>0)desktopState.depth=Math.max(0,desktopState.depth-dt*(settings.fireplaceEnabled?.62:.42));
-          desktopState.seen=time;snowDepthRef.current.set(0,desktopState);liveIds.add(0);
-        }else if(desktopState){desktopState.depth=0;}
+          let state=snowDepthRef.current.get(0);
+          if(!state)state={depth:0,seen:time,lastLeft:0,lastTop:0,lastRight:width,lastBottom:height,lastSampleTime:time,velocityX:0,velocityY:0,shakeEnergy:0,kind:"desktop"};
+          state.seen=time;if(settings.melting||settings.fireplaceEnabled)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.48:.12));
+          snowDepthRef.current.set(0,state);live.add(0);
+        }else{const state=snowDepthRef.current.get(0);if(state)state.depth=0;}
 
-        // Falling snow accelerates under gravity and settles on the first lower surface it reaches.
+        // Integrate falling flakes and deposit every collision onto the nearest exposed surface.
         const falling=fallingSnowRef.current;
         for(let i=falling.length-1;i>=0;i--){
-          const particle=falling[i],previousY=particle.y;
-          particle.age+=dt;particle.vy+=520*dt;particle.vx*=Math.pow(.985,dt*60);
-          particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;
-          let landing:{id:number;top:number}|null=null;
-          for(const target of monitorWindows){
-            const targetLeft=(target.left-monitorLeft)/dpr,targetRight=(target.right-monitorLeft)/dpr;
-            if(target.id===particle.sourceId||particle.x<targetLeft||particle.x>targetRight)continue;
-            const top=(target.top-monitorTop)/dpr;
-            if(top>=previousY-1&&top<=particle.y+1&&(!landing||top<landing.top))landing={id:target.id,top};
+          const p=falling[i],oldY=p.y;p.age+=dt;p.vy+=430*dt;p.vx*=Math.pow(.985,dt*60);
+          p.x+=p.vx*dt;p.y+=p.vy*dt;
+          let target:{id:number;surfaceY:number}|null=null;
+          for(const s of surfaces){
+            if(s.id===p.sourceId||p.x<s.left||p.x>s.right)continue;
+            const state=snowDepthRef.current.get(s.id);if(!state)continue;
+            const surfaceY=s.top-Math.min(state.depth,s.taskbar?5:state.depth);
+            if(oldY<=surfaceY&&p.y>=surfaceY&&(!target||surfaceY<target.surfaceY))target={id:s.id,surfaceY};
           }
-          if(!landing&&!bottomTaskbar&&particle.y>=height-1)landing={id:0,top:height-1};
-          if(landing){
-            const targetState=snowDepthRef.current.get(landing.id);
-            if(targetState)targetState.depth=Math.min(settings.accumulationDepth,targetState.depth+particle.size*.62);
+          if(!target&&!bottomTaskbar&&p.y>=height-1)target={id:0,surfaceY:height-1};
+          if(target){
+            const state=snowDepthRef.current.get(target.id);
+            if(state)state.depth=Math.min(settings.accumulationDepth,state.depth+Math.max(.12,p.size*.38));
             falling.splice(i,1);continue;
           }
-          if(particle.y>height+30||particle.x<-30||particle.x>width+30||particle.age>8)falling.splice(i,1);
+          if(p.y>height+24||p.x<-35||p.x>width+35||p.age>7)falling.splice(i,1);
         }
 
-        // Render each visible window/taskbar ridge, clipping portions hidden by higher windows.
-        const drawRidge=(left:number,right:number,y:number,depth:number,seed:number)=>{
-          if(right-left<4||depth<=.15)return;
+        const ridge=(left:number,right:number,y:number,depth:number,seed:number)=>{
+          if(right-left<5||depth<.2)return;
           ctx.beginPath();ctx.moveTo(left,y+1);
-          const steps=Math.max(4,Math.ceil((right-left)/11));
+          const steps=Math.max(5,Math.ceil((right-left)/9));
           for(let k=0;k<=steps;k++){
             const x=left+(right-left)*k/steps;
-            const mound=Math.max(.12,.66+Math.sin(x*.035+seed%31)*.18+
-              Math.sin(x*.091+seed%19)*.10+Math.sin(x*.014+seed%13)*.16);
-            ctx.lineTo(x,y-depth*mound);
+            const wave=Math.sin(x*.027+seed)*.18+Math.sin(x*.073+seed*.7)*.11+Math.sin(x*.011+seed*.3)*.09;
+            ctx.lineTo(x,y-depth*Math.max(.28,.72+wave));
           }
           ctx.lineTo(right,y+1);ctx.closePath();
-          ctx.fillStyle="rgba(232,244,250,.94)";ctx.fill();
-          ctx.save();ctx.globalAlpha=.42;ctx.shadowColor="rgba(220,240,255,.8)";ctx.shadowBlur=4;
-          ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.2;
-          ctx.beginPath();ctx.moveTo(left,y-depth*.28);
-          ctx.quadraticCurveTo((left+right)/2,y-depth*.62,right,y-depth*.25);ctx.stroke();ctx.restore();
-          for(let c=0;c<Math.min(36,Math.floor((right-left)/24));c++){
-            const value=(c*73+(seed%997)*17)%997;
-            const cx=left+(value/997)*(right-left),cy=y-depth*(.48+((value*13)%37)/100);
-            const radius=.7+((value*7)%18)/10;
-            ctx.beginPath();ctx.ellipse(cx,cy,radius*1.45,radius*.72,0,0,Math.PI*2);
-            ctx.fillStyle="rgba(248,252,255,.62)";ctx.fill();
-          }
+          ctx.fillStyle="rgba(235,245,251,.94)";ctx.fill();
+          ctx.strokeStyle="rgba(255,255,255,.88)";ctx.lineWidth=1;ctx.beginPath();
+          ctx.moveTo(left,y-depth*.25);ctx.quadraticCurveTo((left+right)/2,y-depth*.62,right,y-depth*.22);ctx.stroke();
         };
-
-        for(let i=0;i<monitorWindows.length;i++){
-          const win=monitorWindows[i],state=snowDepthRef.current.get(win.id);
-          if(!state)continue;
-          const x1=(win.left-monitorLeft)/dpr,x2=(win.right-monitorLeft)/dpr,y=(win.top-monitorTop)/dpr;
-          if(y<0||y>height||x2<=0||x1>=width)continue;
-          let segments:[number,number][]=[[x1,x2]];
-          for(let j=0;j<i&&segments.length;j++){
-            const above=monitorWindows[j];
-            if((above.top-monitorTop)/dpr<=y&&(above.bottom-monitorTop)/dpr>y){
-              const coverL=(above.left-monitorLeft)/dpr,coverR=(above.right-monitorLeft)/dpr;
-              const remaining:[number,number][]=[];
-              for(const [a,b] of segments){
-                if(coverR<=a||coverL>=b){remaining.push([a,b]);continue;}
-                if(coverL-a>3)remaining.push([a,Math.min(b,coverL)]);
-                if(b-coverR>3)remaining.push([Math.max(a,coverR),b]);
-              }
-              segments=remaining;
+        // Clip each edge where another visible window covers it.
+        for(let i=0;i<surfaces.length;i++){
+          const s=surfaces[i],state=snowDepthRef.current.get(s.id);if(!state)continue;
+          const y=s.top,depth=s.taskbar?Math.min(5,state.depth):state.depth;
+          let spans:[number,number][]=[[Math.max(0,s.left),Math.min(width,s.right)]];
+          for(let j=0;j<i&&spans.length;j++){
+            const cover=surfaces[j];if(cover.top>y||cover.win.bottom/ dpr<monitorTop+y)continue;
+            const next:[number,number][]=[];
+            for(const [a,b] of spans){
+              if(cover.right<=a||cover.left>=b){next.push([a,b]);continue;}
+              if(cover.left-a>4)next.push([a,cover.left]);
+              if(b-cover.right>4)next.push([cover.right,b]);
             }
+            spans=next;
           }
-          const depth=win.is_taskbar?Math.min(6,state.depth):state.depth;
-          for(const [a,b] of segments)drawRidge(Math.max(0,a),Math.min(width,b),y,depth,win.id);
+          for(const [a,b] of spans)ridge(a,b,y,depth,s.id);
         }
-        if(!bottomTaskbar&&desktopState&&desktopState.depth>.15){
-          drawRidge(0,width,height-1,Math.min(5,desktopState.depth),7919);
-        }
-
-        // Draw detached snow after the surfaces so it visibly tumbles between windows.
-        for(const particle of falling){
-          ctx.globalAlpha=particle.alpha;
-          ctx.fillStyle="#f4f9ff";
-          ctx.beginPath();ctx.arc(particle.x,particle.y,particle.size,0,Math.PI*2);ctx.fill();
+        const desktop=snowDepthRef.current.get(0);
+        if(!bottomTaskbar&&desktop)ridge(0,width,height-1,Math.min(5,desktop.depth),7919);
+        for(const p of falling){
+          ctx.globalAlpha=p.alpha;ctx.fillStyle="#f5faff";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
         }
         ctx.globalAlpha=1;
+        for(const p of particles){
+          const previousY=p.y;
+          p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*7)*dt;
+          let landed=false,landingTop=Infinity;
+          for(const s of surfaces){
+            if(p.x<s.left||p.x>s.right)continue;
+            const state=snowDepthRef.current.get(s.id);if(!state)continue;
+            const top=s.top-Math.min(state.depth,s.taskbar?5:state.depth);
+            if(previousY<=top&&p.y>=top&&top<landingTop){
+              landingTop=top;state.depth=Math.min(settings.accumulationDepth,state.depth+Math.max(.14,p.size*.32));landed=true;
+            }
+          }
+          if(!landed&&!bottomTaskbar&&previousY<=height&&p.y>=height){
+            if(desktop)desktop.depth=Math.min(settings.accumulationDepth,desktop.depth+Math.max(.12,p.size*.26));
+            landed=true;
+          }
+          if(landed||p.y>height+12)reset(p);
+          if(p.x<-12)p.x=width+8;if(p.x>width+12)p.x=-8;
+          ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+          ctx.globalAlpha=Math.min(1,p.alpha*(settings.opacity/100)*(settings.brightness/100));
+          ctx.fillStyle=particleColor;ctx.fill();ctx.globalAlpha=1;
+        }
         for(const [id,state] of snowDepthRef.current){
-          if(id!==0&&!liveIds.has(id)&&time-state.seen>5000)snowDepthRef.current.delete(id);
+          if(id!==0&&!live.has(id)&&time-state.seen>1800)snowDepthRef.current.delete(id);
         }
       }
       // Phase 3: subtle frost on window glass, with a temporary clear state from the scraper object.
