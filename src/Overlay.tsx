@@ -144,7 +144,9 @@ export default function Overlay(){
           // Individual flake collisions add detail, but must not be the only way a
           // normal stationary window can ever build a visible snow cap.
           if(state.depth<settings.accumulationDepth){
-            const snowfallRate=(intensity/58)*0.22;
+            // Target a clearly visible cap within roughly five seconds at
+            // the default intensity, while respecting the user's depth limit.
+            const snowfallRate=(intensity/58)*1.25;
             state.depth=Math.min(settings.accumulationDepth,state.depth+dt*snowfallRate);
           }
           if(settings.melting||settings.fireplaceEnabled)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.48:.12));
