@@ -140,6 +140,13 @@ export default function Overlay(){
           state.velocityX=vx;state.velocityY=vy;state.lastLeft=surface.win.left;state.lastTop=surface.win.top;
           state.lastRight=surface.win.right;state.lastBottom=surface.win.bottom;state.lastSampleTime=time;state.seen=time;
           state.kind=surface.taskbar?"taskbar":"window";
+          // Give every exposed horizontal surface a slow baseline snowfall deposit.
+          // Individual flake collisions add detail, but must not be the only way a
+          // normal stationary window can ever build a visible snow cap.
+          if(state.depth<settings.accumulationDepth){
+            const snowfallRate=(intensity/58)*0.22;
+            state.depth=Math.min(settings.accumulationDepth,state.depth+dt*snowfallRate);
+          }
           if(settings.melting||settings.fireplaceEnabled)state.depth=Math.max(0,state.depth-dt*(settings.fireplaceEnabled?.48:.12));
           snowDepthRef.current.set(surface.id,state);
         }
