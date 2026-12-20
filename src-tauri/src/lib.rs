@@ -478,7 +478,7 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
 fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let current: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("overlay-")).collect();
-    let show_overlays = current.iter().any(|(_, window)| window.is_visible().unwrap_or(false));
+    // If no overlay windows exist yet, default to enabled so monitor reconciliation\n    // cannot silently create an invisible atmosphere on first launch or after recovery.\n    let show_overlays = current.is_empty() || current.iter().any(|(_, window)| window.is_visible().unwrap_or(false));
     for (index, monitor) in monitors.iter().enumerate() {
         let label = format!("overlay-{index}");
         let position = monitor.position();
