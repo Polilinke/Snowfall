@@ -112,10 +112,10 @@ export default function Overlay(){
             const reversed=nextVx*state.velocityX < -18000 || nextVy*state.velocityY < -18000;
             state.shakeEnergy=Math.max(0,state.shakeEnergy*.72+Math.max(0,acceleration-1600)*sampleDt);
             const shaking=reversed&&speed>150 || state.shakeEnergy>850;
-            if(state.depth>.8&&(speed>560||shaking)){
-              const release=shaking?Math.min(.72,.24+state.shakeEnergy/6500):Math.min(.58,.08+(speed-560)/2200);
+            if(state.depth>.35&&(speed>145||shaking)){
+              const release=shaking?Math.min(.92,.42+state.shakeEnergy/5200):Math.min(.82,.22+(speed-145)/1500);
               const released=state.depth*release;
-              const count=Math.min(12,Math.max(1,Math.ceil(released*.8)));
+              const count=Math.min(18,Math.max(2,Math.ceil(released*1.15)));
               const surfaceLeft=(win.left-monitorLeft)/dpr,surfaceRight=(win.right-monitorLeft)/dpr;
               const surfaceTop=(win.top-monitorTop)/dpr;
               const edgeX=nextVx>=0?surfaceLeft+5:surfaceRight-5;
