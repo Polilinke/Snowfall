@@ -94,7 +94,7 @@ export default function Overlay(){
       );
       const bottomTaskbar=monitorWindows.some(win=>win.is_taskbar&&win.bottom>=monitorBottom-5);
       let desktopState=snowDepthRef.current.get(0);
-      if(scene==="snow"){
+      if(scene==="snow"&&settings.active&&settings.animatedAtmosphere!==false&&intensity>0){
         // Snow engine v2: each horizontal surface owns a stable snow depth.
         // Flakes collide with the top of the accumulated layer, not the raw window edge.
         const live = new Set<number>();
