@@ -298,16 +298,22 @@ export default function Overlay(){
             const previousY=p.y;
             p.y+=p.speed*dt;p.x+=(p.drift+Math.sin(time/1300+p.phase)*8)*dt;
             let landed=false;
-            for(const win of windowsRef.current){
-              const left=(win.left-monitorLeft)/dpr,right=(win.right-monitorLeft)/dpr,top=(win.top-monitorTop)/dpr;
-              if(p.x>=left&&p.x<=right&&previousY<=top&&p.y>=top){
-                const state=snowDepthRef.current.get(win.id);
-                if(state)state.depth=Math.min(settings.accumulationDepth,state.depth+Math.max(.10,p.size*.20));
-                landed=true;break;
+            // Deposit flakes on the first real horizontal surface they cross, including the taskbar top.
+            let landingTop=Infinity;
+            for(const win of monitorWindows){
+              const left=(win.left-monitorLeft)/dpr,right=(win.right-monitorLeft)/dpr;
+              const top=(win.top-monitorTop)/dpr;
+              const state=snowDepthRef.current.get(win.id);
+              if(!state||p.x<left||p.x>right)continue;
+              const surfaceY=top-Math.min(state.depth,win.is_taskbar?6:state.depth);
+              if(previousY<=surfaceY+1&&p.y>=surfaceY-1&&surfaceY<landingTop){
+                landingTop=surfaceY;
+                state.depth=Math.min(settings.accumulationDepth,state.depth+(win.is_taskbar?Math.max(.22,p.size*.34):Math.max(.16,p.size*.28)));
+                landed=true;
               }
             }
             if(!landed&&!bottomTaskbar&&previousY<=height&&p.y>=height){
-              if(desktopState)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+Math.max(.10,p.size*.16));
+              if(desktopState)desktopState.depth=Math.min(settings.accumulationDepth,desktopState.depth+Math.max(.18,p.size*.24));
               landed=true;
             }
             if(landed||p.y>height+12)reset(p);
