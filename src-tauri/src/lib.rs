@@ -500,6 +500,7 @@ fn overlay_work_area(monitor: &tauri::Monitor) -> (i32, i32, u32, u32) {
     (position.x, position.y, size.width, size.height)
 }
 
+#[tauri::command]
 fn refresh_display_windows(app: tauri::AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let current: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("overlay-")).collect();
