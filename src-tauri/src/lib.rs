@@ -449,7 +449,7 @@ fn set_interactive_objects_enabled(app: tauri::AppHandle, enabled: bool) -> Resu
 
 #[tauri::command]
 fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: bool) -> Result<(), String> {
-    if !["firefly", "lantern", "snowglobe", "moon", "snowplough", "snowball", "snowman", "christmas-tree", "frost-scraper"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
+    if !["firefly", "lantern", "snowglobe", "moon", "snowplough", "snowball", "snowman", "yeti", "christmas-tree", "frost-scraper"].contains(&variant.as_str()) { return Err("Unknown desktop object type".into()); }
     let prefix = format!("interactive-object-{variant}-");
     let existing: Vec<_> = app.webview_windows().into_iter().filter(|(label, _)| label.starts_with(&prefix)).map(|(_, window)| window).collect();
     if !enabled { for window in existing { window.close().map_err(|e| e.to_string())?; } return Ok(()); }
@@ -460,7 +460,7 @@ fn set_desktop_object_variant(app: tauri::AppHandle, variant: String, enabled: b
         let position = monitor.position(); let size = monitor.size(); let scale = monitor.scale_factor();
         let slot = match variant.as_str() {
             "firefly" => 0, "lantern" => 1, "snowglobe" => 2, "moon" => 3,
-            "snowplough" => 4, "snowball" => 5, "snowman" => 6, "christmas-tree" => 7, _ => 8,
+            "snowplough" => 4, "snowball" => 5, "snowman" => 6, "christmas-tree" => 7, "yeti" => 8, _ => 9,
         };
         let column_offset = if slot >= 8 { 570.0 } else if slot >= 4 { 440.0 } else { 180.0 };
         let vertical_offset = 96.0 + (slot % 4) as f64 * 142.0;
@@ -624,13 +624,20 @@ fn app_ready()->&'static str { "Winterfall desktop service ready" }
 
 #[tauri::command]
 fn set_overlay_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    // Reconcile monitor overlays before changing visibility. This makes the command
+    // self-healing if the main window requests activation before overlay windows
+    // have finished being created, or after a display configuration change.
+    refresh_display_windows(app.clone())?;
     let overlays: Vec<_> = app.webview_windows().into_iter()
         .filter(|(label, _)| label.starts_with("overlay-"))
         .map(|(_, window)| window).collect();
-    if overlays.is_empty() { return Err("Desktop overlays are unavailable".into()); }
+    if overlays.is_empty() { return Err("No desktop overlay windows could be created".into()); }
     for window in overlays {
-        if enabled { window.show().map_err(|e| e.to_string())?; }
-        else { window.hide().map_err(|e| e.to_string())?; }
+        if enabled {
+            window.show().map_err(|e| format!("Could not show desktop overlay: {e}"))?;
+        } else {
+            window.hide().map_err(|e| format!("Could not hide desktop overlay: {e}"))?;
+        }
     }
     Ok(())
 }
